@@ -9,6 +9,7 @@ type CoverParams = {
   fontScale: number
   subtitle: string
   showLines: boolean
+  lineGap: number
   showGanzhi: boolean
   accent: string
   lineColor: string
@@ -37,6 +38,17 @@ export default {
       hint: '年份下方的小字，可留空',
     },
     { key: 'showLines', type: 'switch', label: '书写线', default: true, hint: '副标题下方铺横向线条' },
+    {
+      key: 'lineGap',
+      type: 'number',
+      label: '行距',
+      default: 9,
+      min: 4,
+      max: 24,
+      step: 0.5,
+      unit: 'mm',
+      hint: '书写线间距；行数按填满下方区域取整',
+    },
     { key: 'showGanzhi', type: 'switch', label: '干支', default: true },
     {
       key: 'fontDisplay',
@@ -125,7 +137,8 @@ export default {
     const available = bottom - startY
     if (available <= C.height * 0.08) return
 
-    const rows = Math.max(3, Math.round(available / (C.height * 0.05)))
+    const gap = clamp(Number(p.lineGap) || 9, 3, 40)
+    const rows = Math.max(3, Math.round(available / gap))
     const area: Box = { x: C.x, y: startY, width: C.width, height: available }
     drawTable(surface, area, 1, rows, { color: p.lineColor, width: p.lineWidth }, false, true)
   },

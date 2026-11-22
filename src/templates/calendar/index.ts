@@ -14,27 +14,31 @@ import type { TemplateDefinition } from '../types'
 
 type CalendarParams = {
   weekStart: number
-  /** 'sans' 黑体 / 'display' 宋体 */
-  font: string
+  /** 数字与月份名的字体 */
+  fontDisplay: string
+  /** 农历、星期、年份等文字的字体 */
+  fontText: string
+  /** 全局字号倍数 */
+  fontScale: number
   accent: string
   lineColor: string
   lineWidth: number
   showLunar: boolean
   showFestivals: boolean
   showHoliday: boolean
-  showMini: boolean
+  showExtra: boolean
 }
 
-const INK = '#232220'
-const INK2 = '#5c5852'
-const MUTED = '#8b8478'
+const INK = '#1f1f1f'
+const INK2 = '#5a5a5a'
+const MUTED = '#8a8a8a'
 
 const WEEK_ABBR = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 /** 左页放几天：3 天 + 标签列 ≈ 右页 4 天，列宽自然接近 */
 const LEFT_COLS = 3
-/** 标签列窄于这个宽度时，迷你月历换成节气/节日清单 */
-const MINI_MIN_WIDTH = 22
+/** 标签列窄于这个宽度时，迷你月历会小到看不清，直接不画 */
+const EXTRA_MIN_WIDTH = 22
 
 export default {
   id: 'calendar',
@@ -57,15 +61,23 @@ export default {
       hint: '中文习惯从周一开始，周末落在右页',
     },
     {
-      key: 'font',
-      type: 'select',
-      label: '字体',
-      default: 'sans',
-      options: [
-        { label: '黑体', value: 'sans' },
-        { label: '宋体', value: 'display' },
-      ],
-      hint: '整页统一字体，数字与文字同一种',
+      key: 'fontDisplay',
+      type: 'font',
+      label: '数字字体',
+      default: 'display',
+      hint: '日期数字与月份名',
+    },
+    { key: 'fontText', type: 'font', label: '文字字体', default: 'sans', hint: '农历、星期、年份等' },
+    {
+      key: 'fontScale',
+      type: 'number',
+      label: '字号',
+      default: 1,
+      min: 0.6,
+      max: 2,
+      step: 0.1,
+      unit: '×',
+      hint: '整页文字统一缩放，不影响线条',
     },
     { key: 'showLunar', type: 'switch', label: '农历 / 节气', default: true },
     { key: 'showFestivals', type: 'switch', label: '节日名', default: true },
@@ -74,14 +86,14 @@ export default {
       type: 'switch',
       label: '放假 / 补班',
       default: true,
-      hint: '放假用主题色，补班在节日后加「· 班」。内置 2024–2027',
+      hint: '放假日用主题色，补班在节日后加「· 班」。内置 2024–2027',
     },
     {
-      key: 'showMini',
+      key: 'showExtra',
       type: 'switch',
-      label: '角标信息',
+      label: '额外信息',
       default: true,
-      hint: '标签列够宽画上月/下月月历，太窄改为本月节气节日清单',
+      hint: '标签列够宽时画上月/下月月历，太窄就不显示',
     },
     {
       key: 'lineWidth',
@@ -93,13 +105,13 @@ export default {
       step: 0.02,
       unit: 'mm',
     },
-    { key: 'lineColor', type: 'color', label: '线条颜色', default: '#3d3a34' },
+    { key: 'lineColor', type: 'color', label: '线条颜色', default: '#3a3a3a' },
     {
       key: 'accent',
       type: 'color',
       label: '主题色',
       default: '#b4443a',
-      hint: '放假日期的数字与节日名',
+      hint: '只用于放假日期的数字与节日名',
     },
   ],
   draw(ctx) {
@@ -107,6 +119,7 @@ export default {
     const p = ctx.params as CalendarParams
     const weekStart = (p.weekStart === 0 ? 0 : 1) as 0 | 1
     const grid = buildMonthGrid(meta.year, meta.month, weekStart)
+    const scale = clamp(Number(p.fontScale) || 1, 0.5, 3)
 
     const L = sheet.pages[0].content
     const R = sheet.pages[1].content
@@ -132,7 +145,7 @@ export default {
       { table: rightTable, cols: 7 - LEFT_COLS, offset: LEFT_COLS },
     ]
     const labels = weekdayLabels(weekStart)
-    const headSize = clamp(rowH * 0.13, 1.8, 5)
+    const headSize = clamp(rowH * 0.1, 1.5, 3.2) * scale
 
     for (const t of tables) {
       const cw = t.table.width / t.cols
@@ -142,18 +155,23 @@ export default {
       for (let i = 0; i < t.cols; i++) {
         const abs = (t.offset + i + weekStart) % 7
         const weekend = abs === 0 || abs === 6
-        surface.text(`${WEEK_ABBR[abs]} ${labels[t.offset + i]}`, t.table.x + cw * i + cw / 2, L.y + headerH / 2, {
-          size: headSize,
-          align: 'center',
-          baseline: 'middle',
-          color: weekend ? p.accent : INK2,
-          family: p.font,
-        })
+        surface.text(
+          `${WEEK_ABBR[abs]} ${labels[t.offset + i]}`,
+          t.table.x + cw * i + cw / 2,
+          L.y + headerH / 2,
+          {
+            size: headSize,
+            align: 'center',
+            baseline: 'middle',
+            color: weekend ? p.accent : INK2,
+            family: p.fontText,
+          },
+        )
       }
     }
 
     // 日期格
-    const metrics = cellMetrics(surface, leftTable.width / LEFT_COLS, rowH, grid, p)
+    const metrics = cellMetrics(surface, leftTable.width / LEFT_COLS, rowH, grid, p, scale)
     grid.weeks.forEach((row, r) => {
       for (let c = 0; c < 7; c++) {
         const day = row[c]
@@ -168,21 +186,18 @@ export default {
       }
     })
 
-    const titleBottom = drawTitle(surface, L, labelW, meta, p)
+    const titleBottom = drawTitle(surface, L, labelW, meta, p, scale)
 
-    if (p.showMini) {
-      if (labelW >= MINI_MIN_WIDTH) {
-        const minis = [
-          shiftMonth(meta.year, meta.month, -1),
-          shiftMonth(meta.year, meta.month, 1),
-        ].map((m) => ({
-          label: MONTH_NAMES_EN[m.month - 1].slice(0, 3),
-          grid: buildMonthGrid(m.year, m.month, weekStart),
-        }))
-        drawMinis(surface, L, labelW, minis, titleBottom, p)
-      } else {
-        drawMonthList(surface, L, labelW, grid, titleBottom, p)
-      }
+    // 额外信息：标签列够宽才放得下迷你月历，太窄直接不显示
+    if (p.showExtra && labelW >= EXTRA_MIN_WIDTH) {
+      const minis = [
+        shiftMonth(meta.year, meta.month, -1),
+        shiftMonth(meta.year, meta.month, 1),
+      ].map((m) => ({
+        label: MONTH_NAMES_EN[m.month - 1].slice(0, 3),
+        grid: buildMonthGrid(m.year, m.month, weekStart),
+      }))
+      drawMinis(surface, L, labelW, minis, titleBottom, p, scale)
     }
   },
 } satisfies TemplateDefinition<CalendarParams>
@@ -242,19 +257,24 @@ function cellMetrics(
   rowH: number,
   grid: MonthGrid,
   p: CalendarParams,
+  scale: number,
 ): CellMetrics {
   const pad = clamp(Math.min(cellW, rowH) * 0.1, 1.2, 4)
-  const numSize = clamp(Math.min(rowH * 0.28, cellW * 0.32), 3, 15)
-  const fs = clamp(Math.min(numSize * 0.34, rowH * 0.115), 1.4, 5)
+  const baseNum = clamp(Math.min(rowH * 0.28, cellW * 0.32), 2.5, 15)
+  const baseFs = clamp(Math.min(baseNum * 0.34, rowH * 0.115), 1.2, 4.6)
+
+  const numSize = baseNum * scale
+  const fs = baseFs * scale
   const gap = Math.max(0.8, pad * 0.5)
-  const maxNumW = surface.measure('88', { size: numSize, family: p.font })
+
+  const maxNumW = surface.measure('88', { size: numSize, family: p.fontDisplay })
   const besideW = cellW - pad * 2 - maxNumW - gap
 
   let widest = 0
   for (const d of grid.days) {
     const t = cellText(d, p)
     if (!t.primary) continue
-    widest = Math.max(widest, surface.measure(t.primary, { size: fs, family: p.font }))
+    widest = Math.max(widest, surface.measure(t.primary, { size: fs, family: p.fontText }))
   }
 
   return { pad, numSize, fs, gap, beside: widest > 0 && widest <= besideW, besideW }
@@ -272,13 +292,13 @@ function drawDay(
   const rest = isRestDay(day, p)
 
   const numText = String(day.day)
-  const numW = surface.measure(numText, { size: m.numSize, family: p.font })
+  const numW = surface.measure(numText, { size: m.numSize, family: p.fontDisplay })
   // 数字与右侧文字共用一条基线，读起来像「日期 + 注」而不是两行各说各话
   const baseline = cell.y + m.pad + m.numSize * 0.78
 
   surface.text(numText, cell.x + m.pad, baseline, {
     size: m.numSize,
-    family: p.font,
+    family: p.fontDisplay,
     baseline: 'alphabetic',
     color: rest ? p.accent : INK,
   })
@@ -292,7 +312,7 @@ function drawDay(
   let primary = text.primary
   let secondary = text.secondary
   if (text.suffix) {
-    if (surface.measure(primary + text.suffix, { size: m.fs, family: p.font }) <= maxW) {
+    if (surface.measure(primary + text.suffix, { size: m.fs, family: p.fontText }) <= maxW) {
       primary += text.suffix
     } else {
       secondary = [text.suffix.trim(), secondary].filter(Boolean).join(' · ')
@@ -302,19 +322,20 @@ function drawDay(
   const lineH = m.fs * 1.55
   const line1 = m.beside ? baseline : baseline + m.fs * 1.7
 
-  surface.text(fitText(surface, primary, maxW, { size: m.fs, family: p.font }), x, line1, {
+  // 只有放假的节日用主题色，农历与节气一律墨色
+  surface.text(fitText(surface, primary, maxW, { size: m.fs, family: p.fontText }), x, line1, {
     size: m.fs,
-    family: p.font,
+    family: p.fontText,
     baseline: 'alphabetic',
     color: text.isFestival && rest ? p.accent : INK,
   })
 
   if (secondary) {
     surface.text(
-      fitText(surface, secondary, maxW, { size: m.fs, family: p.font }),
+      fitText(surface, secondary, maxW, { size: m.fs, family: p.fontText }),
       x,
       line1 + (m.beside ? lineH : m.fs * 1.55),
-      { size: m.fs, family: p.font, baseline: 'alphabetic', color: INK },
+      { size: m.fs, family: p.fontText, baseline: 'alphabetic', color: INK },
     )
   }
 
@@ -334,39 +355,40 @@ function drawTitle(
   labelW: number,
   meta: { year: number; month: number },
   p: CalendarParams,
+  scale: number,
 ): number {
   const monthText = String(meta.month)
-  let numSize = labelW * 0.92
-  const measured = surface.measure(monthText, { size: numSize, family: p.font })
+  let numSize = labelW * 0.92 * scale
+  const measured = surface.measure(monthText, { size: numSize, family: p.fontDisplay })
   if (measured > labelW) numSize *= labelW / measured
 
   let cy = L.y
   surface.text(monthText, L.x, cy + numSize * 0.72, {
     size: numSize,
-    family: p.font,
+    family: p.fontDisplay,
     baseline: 'alphabetic',
     color: p.accent,
   })
   cy += numSize * 0.94
 
   // 英文月份，随标签列宽度收缩
-  let nameSize = labelW * 0.16
+  let nameSize = labelW * 0.16 * scale
   const name = MONTH_NAMES_EN[meta.month - 1]
-  const nameW = surface.measure(name, { size: nameSize, family: p.font, tracking: 0.15 })
+  const nameW = surface.measure(name, { size: nameSize, family: p.fontDisplay, tracking: 0.15 })
   if (nameW > labelW) nameSize *= labelW / nameW
   surface.text(name, L.x, cy + nameSize * 0.82, {
     size: nameSize,
-    family: p.font,
+    family: p.fontDisplay,
     baseline: 'alphabetic',
     color: p.accent,
     tracking: 0.15,
   })
   cy += nameSize * 1.85
 
-  const yearSize = labelW * 0.135
+  const yearSize = labelW * 0.135 * scale
   surface.text(String(meta.year), L.x, cy + yearSize * 0.82, {
     size: yearSize,
-    family: p.font,
+    family: p.fontText,
     baseline: 'alphabetic',
     color: INK2,
     tracking: 0.18,
@@ -374,64 +396,15 @@ function drawTitle(
   cy += yearSize * 1.9
 
   const gz = yearGanZhi(meta.year, meta.month)
-  const gzSize = labelW * 0.1
+  const gzSize = labelW * 0.1 * scale
   surface.text(`${gz.ganZhi} · ${gz.zodiac}`, L.x, cy + gzSize * 0.84, {
     size: gzSize,
-    family: p.font,
+    family: p.fontText,
     baseline: 'alphabetic',
     color: MUTED,
   })
 
   return cy + gzSize * 0.84
-}
-
-/** 标签列放不下迷你月历时，改成「日期 + 节气/节日」清单，避免整列空白 */
-function drawMonthList(
-  surface: Surface,
-  L: Box,
-  labelW: number,
-  grid: MonthGrid,
-  top: number,
-  p: CalendarParams,
-): void {
-  const entries = grid.days
-    .map((d) => ({
-      day: d.day,
-      label: (p.showFestivals && d.festivals[0]) || (p.showLunar ? d.jieQi : ''),
-      rest: isRestDay(d, p),
-    }))
-    .filter((e) => e.label)
-
-  if (entries.length === 0) return
-
-  const fs = clamp(labelW * 0.125, 1.25, 3.2)
-  const rowH = fs * 2
-  const numW = fs * 2.2
-  const bottom = L.y + L.height
-  let y = top + fs * 1.6
-
-  for (const entry of entries) {
-    if (y + fs > bottom) break
-    surface.text(String(entry.day), L.x + numW, y, {
-      size: fs,
-      family: p.font,
-      baseline: 'top',
-      align: 'right',
-      color: MUTED,
-    })
-    surface.text(
-      fitText(surface, entry.label, labelW - numW - 0.6, { size: fs, family: p.font }),
-      L.x + numW + 0.7,
-      y,
-      {
-        size: fs,
-        family: p.font,
-        baseline: 'top',
-        color: entry.rest ? p.accent : INK2,
-      },
-    )
-    y += rowH
-  }
 }
 
 function drawMinis(
@@ -441,11 +414,12 @@ function drawMinis(
   minis: Array<{ label: string; grid: MonthGrid }>,
   top: number,
   p: CalendarParams,
+  scale: number,
 ): void {
   const miniW = labelW * 0.9
   const cellW = miniW / 7
   const rowH = cellW * 0.9
-  const titleSize = clamp(miniW * 0.115, 1.5, 4)
+  const titleSize = clamp(miniW * 0.115, 1.5, 4) * scale
   const gap = titleSize * 1.1
 
   const blocks = minis.map((m) => ({
@@ -460,7 +434,7 @@ function drawMinis(
 
     surface.text(b.label, L.x, y + titleSize * 0.2, {
       size: titleSize,
-      family: p.font,
+      family: p.fontText,
       baseline: 'top',
       color: MUTED,
     })
@@ -472,7 +446,7 @@ function drawMinis(
         const rest = d.weekday === 0 || d.weekday === 6
         surface.text(String(d.day), L.x + c * cellW + cellW / 2, gTop + r * rowH + rowH / 2, {
           size: rowH * 0.52,
-          family: p.font,
+          family: p.fontText,
           align: 'center',
           baseline: 'middle',
           color: rest ? p.accent : INK2,

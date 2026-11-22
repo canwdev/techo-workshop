@@ -27,8 +27,17 @@ export type SelectParam = ParamBase & { type: 'select'; default: string | number
 export type SwitchParam = ParamBase & { type: 'switch'; default: boolean }
 export type MonthParam = ParamBase & { type: 'month'; default: string }
 export type TextParam = ParamBase & { type: 'text'; default: string; placeholder?: string }
+/** 字体选择，选项来自 core/fonts 的系统字体列表 */
+export type FontParam = ParamBase & { type: 'font'; default: string }
 
-export type ParamField = NumberParam | ColorParam | SelectParam | SwitchParam | MonthParam | TextParam
+export type ParamField =
+  | NumberParam
+  | ColorParam
+  | SelectParam
+  | SwitchParam
+  | MonthParam
+  | TextParam
+  | FontParam
 
 export type ParamValue = string | number | boolean
 export type ParamValues = Record<string, ParamValue>

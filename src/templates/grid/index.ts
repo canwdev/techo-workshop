@@ -29,7 +29,7 @@ const template = {
       hint: '经典 5mm 方格，点阵可用 3mm',
     },
     { key: 'lineWidth', type: 'number', label: '线宽', default: 0.18, min: 0.08, max: 0.8, step: 0.02, unit: 'mm' },
-    { key: 'color', type: 'color', label: '线条颜色', default: '#bdb7ac' },
+    { key: 'color', type: 'color', label: '线条颜色', default: '#bdbdbd' },
     { key: 'divider', type: 'switch', label: '中线加粗', default: false, hint: '每 4 格加一条浅中线，便于分区' },
   ],
   draw(ctx) {

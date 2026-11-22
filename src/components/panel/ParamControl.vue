@@ -1,5 +1,17 @@
 <script setup lang="ts">
-import type { ColorParam, NumberParam, SelectParam, TextParam, ParamField, ParamValue } from '@/templates/types'
+import { ElMessage } from 'element-plus'
+import 'element-plus/es/components/message/style/css'
+import { fontOptions, loadSystemFonts, systemFontsLoaded } from '@/core/fonts'
+import { COLOR_PRESETS } from '@/core/palette'
+import { fontStack } from '@/core/surface'
+import type {
+  ColorParam,
+  NumberParam,
+  SelectParam,
+  TextParam,
+  ParamField,
+  ParamValue,
+} from '@/templates/types'
 
 const props = defineProps<{
   field: ParamField
@@ -13,10 +25,23 @@ const sel = computed(() => props.field as SelectParam)
 const color = computed(() => props.field as ColorParam)
 const text = computed(() => props.field as TextParam)
 
+const loadingFonts = ref(false)
+
 function setNumber(v: number | number[] | null | undefined): void {
   const n = Array.isArray(v) ? v[0] : v
   if (n === undefined || n === null || Number.isNaN(n)) return
   emit('change', n)
+}
+
+async function readSystemFonts(): Promise<void> {
+  loadingFonts.value = true
+  try {
+    const count = await loadSystemFonts()
+    if (count > 0) ElMessage.success(`已读取 ${count} 个系统字体`)
+    else ElMessage.warning('当前浏览器不支持读取本机字体，只能用内置两项')
+  } finally {
+    loadingFonts.value = false
+  }
 }
 </script>
 
@@ -32,7 +57,7 @@ function setNumber(v: number | number[] | null | undefined): void {
           :max="num.max"
           :step="num.step"
           :controls="false"
-          :precision="num.step < 0.1 ? 2 : num.step < 1 ? 1 : 0"
+          :precision="num.step < 0.1 ? 2 : 1"
           size="small"
           class="num"
           @update:model-value="setNumber"
@@ -52,7 +77,7 @@ function setNumber(v: number | number[] | null | undefined): void {
         <el-color-picker
           :model-value="String(value)"
           size="small"
-          :predefine="['#b4443a', '#2b2a27', '#9c968c', '#b8b2a8', '#c8c2b6', '#4a6b7c']"
+          :predefine="COLOR_PRESETS"
           @update:model-value="(v) => emit('change', v || color.default)"
         />
       </div>
@@ -65,6 +90,19 @@ function setNumber(v: number | number[] | null | undefined): void {
         @update:model-value="(v) => emit('change', v as ParamValue)"
       >
         <el-option v-for="o in sel.options" :key="o.value" :label="o.label" :value="o.value" />
+      </el-select>
+
+      <el-select
+        v-else-if="field.type === 'font'"
+        :model-value="value"
+        size="small"
+        filterable
+        class="select"
+        @update:model-value="(v) => emit('change', v as ParamValue)"
+      >
+        <el-option v-for="f in fontOptions" :key="f.value" :label="f.label" :value="f.value">
+          <span :style="{ fontFamily: fontStack(f.value) }">{{ f.label }}</span>
+        </el-option>
       </el-select>
 
       <el-input
@@ -89,6 +127,11 @@ function setNumber(v: number | number[] | null | undefined): void {
       @update:model-value="setNumber"
     />
 
+    <p v-if="field.type === 'font' && !systemFontsLoaded" class="hint">
+      <button type="button" class="link" :disabled="loadingFonts" @click="readSystemFonts">
+        {{ loadingFonts ? '读取中…' : '读取本机字体' }}
+      </button>
+    </p>
     <p v-if="field.hint" class="hint">{{ field.hint }}</p>
   </div>
 </template>
@@ -164,6 +207,26 @@ function setNumber(v: number | number[] | null | undefined): void {
   margin-top: 4px;
   font-size: 10.5px;
   line-height: 1.5;
+  color: var(--c-ink-3);
+}
+
+.link {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 10.5px;
+  color: var(--c-ink-2);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.link:disabled {
+  color: var(--c-ink-3);
+  cursor: default;
+}
+
+.hint-text {
   color: var(--c-ink-3);
 }
 </style>

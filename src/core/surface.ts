@@ -4,6 +4,13 @@ const SANS =
   "-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif"
 const DISPLAY = "Georgia, 'Songti SC', 'STSong', 'SimSun', 'Noto Serif SC', serif"
 
+/** 把参数里的字体值翻译成可直接用的 font-family；系统字体后面兜一层中文栈 */
+export function fontStack(family?: string): string {
+  if (!family || family === 'sans') return SANS
+  if (family === 'display') return DISPLAY
+  return `'${family.replace(/["']/g, '')}', ${SANS}`
+}
+
 export interface Stroke {
   color?: string
   /** 线宽，mm */
@@ -22,6 +29,7 @@ export interface RectStyle extends Stroke {
 export interface TextStyle {
   /** 字号（em 高度），mm */
   size?: number
+  /** 'sans' 系统黑体 / 'display' 系统宋体 / 其它按系统字体名处理 */
   family?: 'sans' | 'display' | string
   weight?: number | string
   color?: string
@@ -137,7 +145,7 @@ export class Surface {
   }
 
   private fontString(s: TextStyle): string {
-    const family = s.family === 'display' ? DISPLAY : s.family && s.family !== 'sans' ? s.family : SANS
+    const family = fontStack(s.family)
     const weight = s.weight ?? 400
     const style = s.italic ? 'italic ' : ''
     return `${style}${weight} ${this.px(s.size ?? 3)}px ${family}`

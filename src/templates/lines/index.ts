@@ -30,7 +30,7 @@ const template = {
     },
     { key: 'offset', type: 'number', label: '首行偏移', default: 0, min: 0, max: 40, step: 1, unit: 'mm' },
     { key: 'lineWidth', type: 'number', label: '线宽', default: 0.2, min: 0.08, max: 0.8, step: 0.02, unit: 'mm' },
-    { key: 'color', type: 'color', label: '线条颜色', default: '#b8b2a8' },
+    { key: 'color', type: 'color', label: '线条颜色', default: '#b8b8b8' },
   ],
   draw(ctx) {
     const { surface } = ctx

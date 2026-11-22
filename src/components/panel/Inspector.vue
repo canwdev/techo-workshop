@@ -20,6 +20,14 @@ const dpiOptions = [
 
 const year = computed(() => parseMonth(settings.value.startMonth).year)
 const holidayMissing = computed(() => template.value.needsMonth && !hasHolidayData(year.value))
+
+/** 只按年走的模版（封面）用这个；写回 startMonth 的年份，与月历共用同一个锚点 */
+const yearValue = computed({
+  get: () => settings.value.startMonth.slice(0, 4),
+  set: (v: string) => {
+    if (v) settings.value.startMonth = `${v}-01`
+  },
+})
 </script>
 
 <template>
@@ -58,6 +66,22 @@ const holidayMissing = computed(() => template.value.needsMonth && !hasHolidayDa
         <p v-if="holidayMissing" class="warn">
           {{ year }} 年的放假安排未内置（现有 {{ HOLIDAY_YEARS[0] }}–{{ HOLIDAY_YEARS[HOLIDAY_YEARS.length - 1] }}），将不显示「休 / 班」。
         </p>
+      </template>
+
+      <template v-else-if="template.needsYear">
+        <div class="row">
+          <span class="row-label">年份</span>
+          <el-date-picker
+            v-model="yearValue"
+            type="year"
+            value-format="YYYY"
+            format="YYYY 年"
+            :clearable="false"
+            size="small"
+            class="picker"
+          />
+        </div>
+        <p class="note">一张封面 · 共 {{ pageTotal }} 页</p>
       </template>
 
       <template v-else>

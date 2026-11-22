@@ -39,6 +39,10 @@ export function planSheets(
   const step = template.spread ? 2 : 1
   const entries: PlanEntry[] = []
 
+  if (template.needsYear) {
+    return [{ key: `year-${opts.start.year}`, meta: { year: opts.start.year, month: 1 }, pageNumber: 1 }]
+  }
+
   if (template.needsMonth) {
     const months: MonthMeta[] =
       opts.scope === 'year'
@@ -65,4 +69,8 @@ export function totalPages(entries: PlanEntry[], template: TemplateDefinition): 
   if (entries.length === 0) return 0
   const last = entries[entries.length - 1]
   return last.pageNumber + (template.spread ? 1 : 0)
+}
+
+export function isYearTemplate(template: TemplateDefinition): boolean {
+  return !!template.needsYear
 }

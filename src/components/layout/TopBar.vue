@@ -21,7 +21,10 @@ function safeName(input: string): string {
 
 function baseName(): string {
   const paper = findPaper(settings.value.paperId)?.name ?? '自定义'
-  return safeName(`手账工作室-${template.value.name}-${paper}-${settings.value.startMonth}`)
+  const stamp = template.value.needsYear
+    ? settings.value.startMonth.slice(0, 4)
+    : settings.value.startMonth
+  return safeName(`手账工作室-${template.value.name}-${paper}-${stamp}`)
 }
 
 async function handlePrint(): Promise<void> {

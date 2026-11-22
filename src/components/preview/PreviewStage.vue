@@ -41,6 +41,7 @@ function zoomBy(delta: number): void {
 
 function labelOf(meta: { year: number; month: number }, index: number): string {
   if (template.value.needsMonth) return `${meta.year} 年 ${meta.month} 月`
+  if (template.value.needsYear) return `${meta.year} 年`
   return `第 ${index + 1} 张`
 }
 </script>

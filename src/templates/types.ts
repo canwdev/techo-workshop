@@ -71,6 +71,8 @@ export interface TemplateDefinition<P extends ParamValues = ParamValues> {
   spread: boolean
   /** 是否依赖年月 */
   needsMonth: boolean
+  /** 是否只需要年份（一年一张，如封面） */
+  needsYear?: boolean
   params: ParamField[]
   /** 单页模版默认生成张数 */
   defaultCount?: number

@@ -104,6 +104,7 @@ export default {
   layout: 'tile',        // tile: 物理尺寸平铺；spread: 整幅跨页布局
   spread: false,         // 是否为「左右两页」模版
   needsMonth: false,     // 是否需要年月
+  needsYear: false,      // 只需要年份（一年一张，如封面）；与 needsMonth 互斥
   defaultCount: 8,       // 单页模版的默认张数
   params: [
     { key: 'pitch', type: 'number', label: '点距', default: 5, min: 3, max: 20, step: 0.5, unit: 'mm' },
@@ -134,6 +135,8 @@ export default {
 | `frame` | `frames[0]` |
 | `pageNumber` / `guides` | 起始页码；预览辅助线开关 |
 
+按年出图的模版（`needsYear`）：`planSheets` 只产出一张，`meta.month` 固定为 1，右栏显示年份选择器（写入 `startMonth` 的年份，与月历共用同一个锚点）。
+
 约定：
 
 - 参数一律通过 `params` 声明，右栏由 `ParamControl` 自动生成，**不要手写设置项 UI**。类型：`number | color | select | switch | month | text`。
@@ -148,6 +151,7 @@ export default {
 - `lines` 普通线条：行距、首行偏移、线宽、颜色。
 - `grid` 网格：格边长、线宽、颜色、中线加粗。
 - `calendar` 月历（双页）：见下。格内为「数字 + 农历/节气/节日」，节日优先于农历，补班用「· 班」。
+- `cover` 年度封面：单页、只吃年份（`needsYear: true`），页面上部是干支 + 年份大字 + 副标题，下部是 01–12 与英文月名组成的 3×4 索引，四角有短角线。
 
 ### 月历布局约定
 

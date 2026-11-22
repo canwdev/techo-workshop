@@ -209,7 +209,8 @@ interface DayText {
   secondary: string
   /** 补班标记「 · 班」，放不下时折到第二行 */
   suffix: string
-  isFestival: boolean
+  /** 这一行是节日名、节气，还是普通农历日 */
+  kind: 'festival' | 'jieqi' | 'lunar'
 }
 
 /** 节日挡住农历普通日期；节气始终保留；补班用「· 班」跟在节日后面 */
@@ -223,17 +224,17 @@ function cellText(day: DayInfo, p: CalendarParams): DayText {
       primary: festival,
       secondary: jq && !festival.startsWith(jq) ? jq : '',
       suffix: makeup ? ' · 班' : '',
-      isFestival: true,
+      kind: 'festival',
     }
   }
-  if (jq) return { primary: jq, secondary: '', suffix: '', isFestival: false }
-  if (!p.showLunar) return { primary: '', secondary: '', suffix: '', isFestival: false }
+  if (jq) return { primary: jq, secondary: '', suffix: '', kind: 'jieqi' }
+  if (!p.showLunar) return { primary: '', secondary: '', suffix: '', kind: 'lunar' }
 
   return {
     primary: day.lunarDay === '初一' ? `${day.lunarMonth}月` : day.lunarDay,
     secondary: '',
     suffix: '',
-    isFestival: false,
+    kind: 'lunar',
   }
 }
 
@@ -257,8 +258,9 @@ function cellMetrics(
   scale: number,
 ): CellMetrics {
   const pad = clamp(Math.min(cellW, rowH) * 0.1, 1.2, 4)
-  const baseNum = clamp(Math.min(rowH * 0.28, cellW * 0.32), 2.5, 15)
-  const baseFs = clamp(Math.min(baseNum * 0.34, rowH * 0.115), 1.4, 4.6)
+  // 日期字号只有原来的 2/3；小字按更大的比例跟随，免得一起缩成蚂蚁
+  const baseNum = clamp(Math.min(rowH * 0.19, cellW * 0.215), 2.2, 11)
+  const baseFs = clamp(Math.min(baseNum * 0.45, rowH * 0.115), 1.4, 4.6)
 
   const numSize = baseNum * scale
   const fs = baseFs * scale
@@ -325,11 +327,15 @@ function drawDay(
     ? top + capBox.ascent
     : numBaseline + m.numSize * 0.26 + m.fs * 0.9 + capBox.ascent
 
-  // 只有放假的节日用主题色，农历与节气一律墨色
+  // 法定放假的日子里，节日名和节气都上色（清明放假 → 清明也要红）；
+  // 普通农历日始终墨色，周末只红数字
+  const isHoliday = !!(p.showHoliday && day.holiday && day.holiday.off === 1)
+  const textColor = text.kind !== 'lunar' && isHoliday ? p.accent : INK
+
   surface.text(fitText(surface, primary, maxW, capStyle), x, line1, {
     ...capStyle,
     baseline: 'alphabetic',
-    color: text.isFestival && rest ? p.accent : INK,
+    color: textColor,
   })
 
   if (secondary) {
@@ -363,11 +369,13 @@ function drawTitle(
   const measured = surface.measure(monthText, { size: numSize, family: p.fontDisplay })
   if (measured > labelW) numSize *= labelW / measured
 
+  const cx = L.x + labelW / 2
   let cy = L.y
-  surface.text(monthText, L.x, cy + numSize * 0.72, {
+  surface.text(monthText, cx, cy + numSize * 0.72, {
     size: numSize,
     family: p.fontDisplay,
     baseline: 'alphabetic',
+    align: 'center',
     color: p.accent,
   })
   cy += numSize * 0.94
@@ -377,20 +385,22 @@ function drawTitle(
   const name = MONTH_NAMES_EN[meta.month - 1]
   const nameW = surface.measure(name, { size: nameSize, family: p.fontDisplay, tracking: 0.15 })
   if (nameW > labelW) nameSize *= labelW / nameW
-  surface.text(name, L.x, cy + nameSize * 0.82, {
+  surface.text(name, cx, cy + nameSize * 0.82, {
     size: nameSize,
     family: p.fontDisplay,
     baseline: 'alphabetic',
+    align: 'center',
     color: p.accent,
     tracking: 0.15,
   })
   cy += nameSize * 1.85
 
   const yearSize = labelW * 0.135 * scale
-  surface.text(String(meta.year), L.x, cy + yearSize * 0.82, {
+  surface.text(String(meta.year), cx, cy + yearSize * 0.82, {
     size: yearSize,
     family: p.fontText,
     baseline: 'alphabetic',
+    align: 'center',
     color: INK2,
     tracking: 0.18,
   })
@@ -398,10 +408,11 @@ function drawTitle(
 
   const gz = yearGanZhi(meta.year, meta.month)
   const gzSize = labelW * 0.1 * scale
-  surface.text(`${gz.ganZhi} · ${gz.zodiac}`, L.x, cy + gzSize * 0.84, {
+  surface.text(`${gz.ganZhi} · ${gz.zodiac}`, cx, cy + gzSize * 0.84, {
     size: gzSize,
     family: p.fontText,
     baseline: 'alphabetic',
+    align: 'center',
     color: MUTED,
   })
 

@@ -17,12 +17,35 @@ export const MONTH_NAMES_CN = [
   '十二月',
 ]
 
+export const MONTH_NAMES_EN = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+]
+
 const FESTIVAL_ALIAS: Record<string, string> = {
   元旦节: '元旦',
 }
 
+/** 主题日 / 国际日在手账日历里只是噪音，不如把位置留给农历 */
+const FESTIVAL_NOISE = /^(世界|国际|全国)/
+const FESTIVAL_BLOCK = new Set(['万圣节'])
+
 function normalize(name: string): string {
   return FESTIVAL_ALIAS[name] ?? name
+}
+
+function isNoise(name: string): boolean {
+  return FESTIVAL_NOISE.test(name) || FESTIVAL_BLOCK.has(name)
 }
 
 export interface DayInfo {
@@ -74,7 +97,8 @@ function buildDay(year: number, month: number, day: number, today: string): DayI
   const festivals: string[] = []
   for (const name of [...lunar.getFestivals(), ...solar.getFestivals()]) {
     const n = normalize(name)
-    if (!festivals.includes(n)) festivals.push(n)
+    if (isNoise(n) || festivals.includes(n)) continue
+    festivals.push(n)
   }
   const key = keyOf(year, month, day)
   return {

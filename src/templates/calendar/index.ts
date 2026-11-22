@@ -1,7 +1,7 @@
 import {
   buildMonthGrid,
   dayCaption,
-  MONTH_NAMES_CN,
+  MONTH_NAMES_EN,
   shiftMonth,
   weekdayLabels,
   yearGanZhi,
@@ -54,7 +54,7 @@ export default {
     { key: 'showLunar', type: 'switch', label: '农历 / 节气', default: true },
     { key: 'showFestivals', type: 'switch', label: '节日名', default: true },
     { key: 'showHoliday', type: 'switch', label: '休 / 班', default: true, hint: '依据国务院放假安排，内置 2024–2027' },
-    { key: 'showMini', type: 'switch', label: '上月 / 下月', default: true, hint: '左页角落的迷你月历' },
+    { key: 'showMini', type: 'switch', label: '上月 / 下月', default: true, hint: '左页角落的迷你月历，标签列够宽才显示' },
     { key: 'lineWidth', type: 'number', label: '线宽', default: 0.22, min: 0.08, max: 0.8, step: 0.02, unit: 'mm' },
     { key: 'lineColor', type: 'color', label: '线条颜色', default: '#3d3a34' },
     { key: 'accent', type: 'color', label: '强调色', default: '#b4443a', hint: '月份数字、周末、节日' },
@@ -120,36 +120,95 @@ export default {
 
     drawTitle(surface, L, labelW, meta, p)
 
-    if (p.showMini) {
+    // 标签列太窄时迷你月历会小到看不清，直接不画
+    if (p.showMini && labelW >= 22) {
       const minis = [
         { title: '上月', ...shiftMonth(meta.year, meta.month, -1) },
         { title: '下月', ...shiftMonth(meta.year, meta.month, 1) },
-      ].map((m) => ({ label: `${m.month} 月`, grid: buildMonthGrid(m.year, m.month, weekStart) }))
+      ].map((m) => ({
+        label: MONTH_NAMES_EN[m.month - 1].slice(0, 3),
+        grid: buildMonthGrid(m.year, m.month, weekStart),
+      }))
       drawMinis(surface, L, labelW, minis, p)
     }
   },
 } satisfies TemplateDefinition<CalendarParams>
 
 function drawDay(surface: Surface, day: DayInfo, cell: Box, p: CalendarParams): void {
-  const pad = clamp(cell.height * 0.05, 0.8, 3.4)
+  const pad = clamp(Math.min(cell.width, cell.height) * 0.1, 1.2, 4)
   const inner = cell.width - pad * 2
-  const numSize = clamp(Math.min(cell.height * 0.27, cell.width * 0.46), 3, 16)
+  const cellRight = cell.x + cell.width
+  const numSize = clamp(Math.min(cell.height * 0.27, cell.width * 0.44), 3, 15)
   const weekend = day.weekday === 0 || day.weekday === 6
   const numColor = weekend ? p.accent : INK
+  const numText = String(day.day)
 
-  surface.text(String(day.day), cell.x + pad, cell.y + pad, {
+  // 数字与其所在「视觉行」的中线，农历与徽标都对这条线居中对齐
+  const bandCenter = cell.y + pad + numSize * 0.46
+
+  const numW = surface.text(numText, cell.x + pad, cell.y + pad, {
     size: numSize,
     family: 'display',
     baseline: 'top',
     color: numColor,
   })
 
-  if (p.showLunar) {
-    const capSize = clamp(numSize * 0.3, 1.5, 4.4)
-    const caption = dayCaption(day)
-    const capW = inner - numSize * 0.55
-    if (capW > 3) {
-      surface.text(fitText(surface, caption, capW, { size: capSize }), cell.x + cell.width - pad, cell.y + pad + numSize * 0.18, {
+  const numEnd = cell.x + pad + numW
+  const gap = Math.max(0.5, pad * 0.4)
+
+  // 右上角整组靠右：日期数字 | 休/班 | 农历
+  const capSize = clamp(numSize * 0.31, 1.5, 4.4)
+  const caption = p.showLunar ? dayCaption(day) : ''
+  const capW = caption ? surface.measure(caption, { size: capSize }) : 0
+  const hasBadge = p.showHoliday && !!day.holiday
+  const bSize = hasBadge ? clamp(numSize * 0.42, 1.5, 5) : 0
+  const badgeW = hasBadge ? badgeWidth(bSize) : 0
+  const badgeH = hasBadge ? badgeHeight(bSize) : 0
+
+  const topRight = cellRight - pad
+  const showCaption = capW > 0 && topRight - capW >= numEnd + gap
+  let captionOnSecondLine = false
+  let badgeX = topRight - badgeW
+
+  if (hasBadge) {
+    const captionLeft = topRight - (showCaption ? capW + gap : 0)
+    if (numEnd + gap + badgeW <= captionLeft) {
+      // 空间够：紧跟日期数字
+      badgeX = numEnd + gap
+    } else if (showCaption && captionLeft - gap - badgeW >= numEnd + gap) {
+      // 挤一挤：贴到农历左侧
+      badgeX = captionLeft - gap - badgeW
+    } else {
+      // 一行放不下：农历退到下一行，徽标紧贴数字
+      captionOnSecondLine = showCaption
+      badgeX = Math.min(numEnd + gap, topRight - badgeW)
+    }
+  }
+
+  const fSize = clamp(numSize * 0.29, 1.4, 4)
+  const festival = p.showFestivals && day.festivals.length > 0 ? day.festivals[0] : ''
+  const festivalY = cell.y + pad + numSize * 1.12
+  let festivalW = 0
+  if (festival) {
+    festivalW = surface.text(
+      fitText(surface, festival, inner, { size: fSize }),
+      cell.x + pad,
+      festivalY,
+      { size: fSize, baseline: 'top', color: p.accent },
+    )
+  }
+
+  if (showCaption && !captionOnSecondLine) {
+    surface.text(caption, topRight, bandCenter, {
+      size: capSize,
+      align: 'right',
+      baseline: 'middle',
+      color: day.jieQi ? p.accent : MUTED,
+    })
+  } else if (showCaption) {
+    const room = topRight - (cell.x + pad + festivalW) - (festival ? gap : 0)
+    if (capW <= room) {
+      surface.text(caption, topRight, festivalY, {
         size: capSize,
         align: 'right',
         baseline: 'top',
@@ -158,37 +217,21 @@ function drawDay(surface: Surface, day: DayInfo, cell: Box, p: CalendarParams): 
     }
   }
 
-  if (p.showFestivals && day.festivals.length > 0) {
-    const fSize = clamp(numSize * 0.29, 1.4, 4)
-    const text = fitText(surface, day.festivals[0], inner, { size: fSize })
-    surface.text(text, cell.x + pad, cell.y + pad + numSize * 0.95, {
-      size: fSize,
-      baseline: 'top',
-      color: p.accent,
-    })
-  }
-
-  if (p.showHoliday && day.holiday) {
-    const size = clamp(numSize * 0.4, 1.7, 5.4)
-    const w = badgeWidth(size)
-    const h = badgeHeight(size)
-    const bx = cell.x + cell.width - pad - w
-    const by = cell.y + cell.height - pad - h
-    if (bx > cell.x + pad && by > cell.y + pad + numSize) {
-      if (day.holiday.off) {
-        drawBadge(surface, '休', bx, by, size, { color: '#ffffff', background: p.accent })
-      } else {
-        drawBadge(surface, '班', bx, by, size, {
-          color: MUTED,
-          background: 'transparent',
-          border: p.lineColor,
-        })
-      }
+  if (hasBadge && day.holiday && badgeX >= numEnd + gap * 0.5) {
+    const by = bandCenter - badgeH / 2
+    if (day.holiday.off) {
+      drawBadge(surface, '休', badgeX, by, bSize, { color: '#ffffff', background: p.accent })
+    } else {
+      drawBadge(surface, '班', badgeX, by, bSize, {
+        color: MUTED,
+        background: 'transparent',
+        border: p.lineColor,
+      })
     }
   }
 
   if (day.isToday) {
-    surface.dot(cell.x + cell.width - pad - numSize * 0.12, cell.y + pad + numSize * 0.12, numSize * 0.12, p.accent)
+    surface.dot(cell.x + cell.width - pad - numSize * 0.1, cell.y + pad + numSize * 0.1, numSize * 0.12, p.accent)
   }
 }
 
@@ -213,13 +256,17 @@ function drawTitle(
   })
   cy += numSize * 0.94
 
-  const nameSize = labelW * 0.15
-  surface.text(MONTH_NAMES_CN[meta.month - 1], L.x, cy + nameSize * 0.82, {
+  // 英文月份，随标签列宽度收缩
+  let nameSize = labelW * 0.16
+  const name = MONTH_NAMES_EN[meta.month - 1]
+  const nameW = surface.measure(name, { size: nameSize, family: 'display', tracking: 0.15 })
+  if (nameW > labelW) nameSize *= labelW / nameW
+  surface.text(name, L.x, cy + nameSize * 0.82, {
     size: nameSize,
     family: 'display',
     baseline: 'alphabetic',
     color: p.accent,
-    tracking: 0.2,
+    tracking: 0.15,
   })
   cy += nameSize * 1.85
 
@@ -239,9 +286,6 @@ function drawTitle(
     baseline: 'alphabetic',
     color: MUTED,
   })
-  cy += gzSize * 2.2
-
-  surface.hline(cy, L.x, L.x + labelW * 0.5, { color: p.lineColor, width: 0.2 })
 }
 
 function drawMinis(

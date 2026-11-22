@@ -14,6 +14,7 @@ export function drawTable(
   rows: number,
   style: LineStyle,
   sides = true,
+  top = true,
 ): void {
   for (let i = 0; i <= cols; i++) {
     if (!sides && (i === 0 || i === cols)) continue
@@ -21,6 +22,7 @@ export function drawTable(
     surface.vline(x, b.y, b.y + b.height, style)
   }
   for (let j = 0; j <= rows; j++) {
+    if (!top && j === 0) continue
     const y = b.y + (b.height / rows) * j
     surface.hline(y, b.x, b.x + b.width, style)
   }

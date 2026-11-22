@@ -125,7 +125,7 @@ export default {
     const R = sheet.pages[1].content
 
     const labelW = L.width / 4
-    const headerH = clamp(L.height * 0.05, 5.2, 11)
+    const headerH = clamp(L.height * 0.038, 3.6, 8)
     const gridTop = L.y + headerH
     const gridBottom = L.y + L.height
     const weeks = grid.weeks.length
@@ -136,8 +136,8 @@ export default {
     const line = { color: p.lineColor, width: p.lineWidth }
 
     // 只画横线与内部竖线，左右两端不要边框
-    drawTable(surface, leftTable, LEFT_COLS, weeks, line, false)
-    drawTable(surface, rightTable, 7 - LEFT_COLS, weeks, line, false)
+    drawTable(surface, leftTable, LEFT_COLS, weeks, line, false, false)
+    drawTable(surface, rightTable, 7 - LEFT_COLS, weeks, line, false, false)
 
     // 星期栏：Mon 一 / Tue 二，单元格之间也画分隔线
     const tables = [
@@ -149,9 +149,6 @@ export default {
 
     for (const t of tables) {
       const cw = t.table.width / t.cols
-      for (let i = 1; i < t.cols; i++) {
-        surface.vline(t.table.x + cw * i, L.y, gridTop, line)
-      }
       for (let i = 0; i < t.cols; i++) {
         const abs = (t.offset + i + weekStart) % 7
         const weekend = abs === 0 || abs === 6
@@ -261,7 +258,7 @@ function cellMetrics(
 ): CellMetrics {
   const pad = clamp(Math.min(cellW, rowH) * 0.1, 1.2, 4)
   const baseNum = clamp(Math.min(rowH * 0.28, cellW * 0.32), 2.5, 15)
-  const baseFs = clamp(Math.min(baseNum * 0.34, rowH * 0.115), 1.2, 4.6)
+  const baseFs = clamp(Math.min(baseNum * 0.34, rowH * 0.115), 1.4, 4.6)
 
   const numSize = baseNum * scale
   const fs = baseFs * scale
@@ -292,13 +289,14 @@ function drawDay(
   const rest = isRestDay(day, p)
 
   const numText = String(day.day)
-  const numW = surface.measure(numText, { size: m.numSize, family: p.fontDisplay })
-  // 数字与右侧文字共用一条基线，读起来像「日期 + 注」而不是两行各说各话
-  const baseline = cell.y + m.pad + m.numSize * 0.78
+  const numStyle = { size: m.numSize, family: p.fontDisplay }
+  const numBox = surface.measureBox(numText, numStyle)
+  // 用真实字形边界对齐，数字与小字的顶边才会在同一条线上
+  const top = cell.y + m.pad
+  const numBaseline = top + numBox.ascent
 
-  surface.text(numText, cell.x + m.pad, baseline, {
-    size: m.numSize,
-    family: p.fontDisplay,
+  surface.text(numText, cell.x + m.pad, numBaseline, {
+    ...numStyle,
     baseline: 'alphabetic',
     color: rest ? p.accent : INK,
   })
@@ -306,7 +304,7 @@ function drawDay(
   const text = cellText(day, p)
   if (!text.primary) return
 
-  const x = m.beside ? cell.x + m.pad + numW + m.gap : cell.x + m.pad
+  const x = m.beside ? cell.x + m.pad + numBox.width + m.gap : cell.x + m.pad
   const maxW = m.beside ? m.besideW : inner
 
   let primary = text.primary
@@ -319,24 +317,27 @@ function drawDay(
     }
   }
 
+  const capStyle = { size: m.fs, family: p.fontText }
+  const capBox = surface.measureBox(primary, capStyle)
   const lineH = m.fs * 1.55
-  const line1 = m.beside ? baseline : baseline + m.fs * 1.7
+  // 并排时顶边对齐；换行时落在数字下方
+  const line1 = m.beside
+    ? top + capBox.ascent
+    : numBaseline + numBox.descent + m.fs * 0.9 + capBox.ascent
 
   // 只有放假的节日用主题色，农历与节气一律墨色
-  surface.text(fitText(surface, primary, maxW, { size: m.fs, family: p.fontText }), x, line1, {
-    size: m.fs,
-    family: p.fontText,
+  surface.text(fitText(surface, primary, maxW, capStyle), x, line1, {
+    ...capStyle,
     baseline: 'alphabetic',
     color: text.isFestival && rest ? p.accent : INK,
   })
 
   if (secondary) {
-    surface.text(
-      fitText(surface, secondary, maxW, { size: m.fs, family: p.fontText }),
-      x,
-      line1 + (m.beside ? lineH : m.fs * 1.55),
-      { size: m.fs, family: p.fontText, baseline: 'alphabetic', color: INK },
-    )
+    surface.text(fitText(surface, secondary, maxW, capStyle), x, line1 + lineH, {
+      ...capStyle,
+      baseline: 'alphabetic',
+      color: INK,
+    })
   }
 
   if (day.isToday) {

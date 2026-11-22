@@ -157,6 +157,22 @@ export class Surface {
     return c.measureText(content).width / this.scale
   }
 
+  /** 真实字形边界（mm）：用来把字号不同的两段文字按视觉顶边对齐 */
+  measureBox(
+    content: string,
+    s: TextStyle = {},
+  ): { width: number; ascent: number; descent: number } {
+    const c = this.ctx
+    c.font = this.fontString(s)
+    const m = c.measureText(content)
+    const fallback = (s.size ?? 3) * 0.78
+    return {
+      width: m.width / this.scale,
+      ascent: (m.actualBoundingBoxAscent || fallback) / this.scale,
+      descent: (m.actualBoundingBoxDescent ?? 0) / this.scale,
+    }
+  }
+
   /**
    * 绘制文字。x/y 的含义由 align / baseline 决定。
    * @returns 文字宽度（mm）

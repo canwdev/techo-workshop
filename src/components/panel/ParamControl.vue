@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import { ElMessage } from 'element-plus'
 import 'element-plus/es/components/message/style/css'
-import { fontOptions, loadSystemFonts, systemFontsLoaded } from '@/core/fonts'
+import {
+  fontAccessSupported,
+  fontOptions,
+  loadFontsIfGranted,
+  loadSystemFonts,
+  systemFontsLoaded,
+} from '@/core/fonts'
 import { COLOR_PRESETS } from '@/core/palette'
 import { fontStack } from '@/core/surface'
 import type {
@@ -26,6 +32,11 @@ const color = computed(() => props.field as ColorParam)
 const text = computed(() => props.field as TextParam)
 
 const loadingFonts = ref(false)
+const canReadFonts = fontAccessSupported()
+
+onMounted(() => {
+  void loadFontsIfGranted()
+})
 
 function setNumber(v: number | number[] | null | undefined): void {
   const n = Array.isArray(v) ? v[0] : v
@@ -36,9 +47,16 @@ function setNumber(v: number | number[] | null | undefined): void {
 async function readSystemFonts(): Promise<void> {
   loadingFonts.value = true
   try {
-    const count = await loadSystemFonts()
-    if (count > 0) ElMessage.success(`已读取 ${count} 个系统字体`)
-    else ElMessage.warning('当前浏览器不支持读取本机字体，只能用内置两项')
+    const result = await loadSystemFonts()
+    if (result.ok) {
+      ElMessage.success(`已读取 ${result.count} 个系统字体`)
+    } else if (result.reason === 'denied') {
+      ElMessage.warning('已拒绝字体权限，可在地址栏左侧的站点设置里重新允许')
+    } else if (result.reason === 'unsupported') {
+      ElMessage.warning('当前浏览器不支持读取本机字体（需 Chrome / Edge，HTTPS 或 localhost）')
+    } else {
+      ElMessage.error('读取本机字体失败，请重试')
+    }
   } finally {
     loadingFonts.value = false
   }
@@ -127,9 +145,9 @@ async function readSystemFonts(): Promise<void> {
       @update:model-value="setNumber"
     />
 
-    <p v-if="field.type === 'font' && !systemFontsLoaded" class="hint">
+    <p v-if="field.type === 'font' && !systemFontsLoaded && canReadFonts" class="hint">
       <button type="button" class="link" :disabled="loadingFonts" @click="readSystemFonts">
-        {{ loadingFonts ? '读取中…' : '读取本机字体' }}
+        {{ loadingFonts ? '读取中…（需授权）' : '读取本机字体' }}
       </button>
     </p>
     <p v-if="field.hint" class="hint">{{ field.hint }}</p>

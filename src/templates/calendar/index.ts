@@ -145,25 +145,47 @@ export default {
       { table: rightTable, cols: 7 - LEFT_COLS, offset: LEFT_COLS },
     ]
     const labels = weekdayLabels(weekStart)
-    const headSize = clamp(rowH * 0.1, 1.5, 3.2) * scale
+
+    // 表头字号只看列宽与页高，**不跟行高走**：否则 4 周的月份（行更高）表头会比 5 周的大一圈
+    const cellCW = (L.width - labelW) / LEFT_COLS
+    let headSize = clamp(Math.min(cellCW * 0.22, L.height * 0.017), 1.4, 3.2) * scale
+
+    // 英文用数字字体、中文用文字字体，中间留一个比空格更明显的固定间隙
+    const headGap = () => headSize * 0.55
+    const pairW = (en: string, cn: string) =>
+      surface.measure(en, { size: headSize, family: p.fontDisplay }) +
+      headGap() +
+      surface.measure(cn, { size: headSize, family: p.fontText })
+
+    // 「Wed 三」这类最宽的能塞进格子，否则整体缩小
+    let widest = 0
+    for (let c = 0; c < 7; c++) widest = Math.max(widest, pairW(WEEK_ABBR[(c + weekStart) % 7], labels[c]))
+    const room = cellCW - headSize * 0.5
+    if (widest > room) headSize *= room / widest
 
     for (const t of tables) {
       const cw = t.table.width / t.cols
       for (let i = 0; i < t.cols; i++) {
         const abs = (t.offset + i + weekStart) % 7
         const weekend = abs === 0 || abs === 6
-        surface.text(
-          `${WEEK_ABBR[abs]} ${labels[t.offset + i]}`,
-          t.table.x + cw * i + cw / 2,
-          L.y + headerH / 2,
-          {
-            size: headSize,
-            align: 'center',
-            baseline: 'middle',
-            color: weekend ? p.accent : INK2,
-            family: p.fontText,
-          },
-        )
+        const en = WEEK_ABBR[abs]
+        const cn = labels[t.offset + i]
+        const color = weekend ? p.accent : INK2
+        const y = L.y + headerH / 2
+        const startX = t.table.x + cw * i + cw / 2 - pairW(en, cn) / 2
+
+        const enW = surface.text(en, startX, y, {
+          size: headSize,
+          family: p.fontDisplay,
+          baseline: 'middle',
+          color,
+        })
+        surface.text(cn, startX + enW + headGap(), y, {
+          size: headSize,
+          family: p.fontText,
+          baseline: 'middle',
+          color,
+        })
       }
     }
 

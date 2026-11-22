@@ -209,8 +209,6 @@ interface DayText {
   secondary: string
   /** 补班标记「 · 班」，放不下时折到第二行 */
   suffix: string
-  /** 这一行是节日名、节气，还是普通农历日 */
-  kind: 'festival' | 'jieqi' | 'lunar'
 }
 
 /** 节日挡住农历普通日期；节气始终保留；补班用「· 班」跟在节日后面 */
@@ -224,17 +222,15 @@ function cellText(day: DayInfo, p: CalendarParams): DayText {
       primary: festival,
       secondary: jq && !festival.startsWith(jq) ? jq : '',
       suffix: makeup ? ' · 班' : '',
-      kind: 'festival',
     }
   }
-  if (jq) return { primary: jq, secondary: '', suffix: '', kind: 'jieqi' }
-  if (!p.showLunar) return { primary: '', secondary: '', suffix: '', kind: 'lunar' }
+  if (jq) return { primary: jq, secondary: '', suffix: '' }
+  if (!p.showLunar) return { primary: '', secondary: '', suffix: '' }
 
   return {
     primary: day.lunarDay === '初一' ? `${day.lunarMonth}月` : day.lunarDay,
     secondary: '',
     suffix: '',
-    kind: 'lunar',
   }
 }
 
@@ -327,15 +323,11 @@ function drawDay(
     ? top + capBox.ascent
     : numBaseline + m.numSize * 0.26 + m.fs * 0.9 + capBox.ascent
 
-  // 法定放假的日子里，节日名和节气都上色（清明放假 → 清明也要红）；
-  // 普通农历日始终墨色，周末只红数字
-  const isHoliday = !!(p.showHoliday && day.holiday && day.holiday.off === 1)
-  const textColor = text.kind !== 'lunar' && isHoliday ? p.accent : INK
-
+  // 统一逻辑：只有日期数字用主题色，右侧文字一律墨色，不做任何特例
   surface.text(fitText(surface, primary, maxW, capStyle), x, line1, {
     ...capStyle,
     baseline: 'alphabetic',
-    color: textColor,
+    color: INK,
   })
 
   if (secondary) {
@@ -365,54 +357,59 @@ function drawTitle(
   scale: number,
 ): number {
   const monthText = String(meta.month)
-  let numSize = labelW * 0.92 * scale
+  let numSize = labelW * 0.85 * scale
   const measured = surface.measure(monthText, { size: numSize, family: p.fontDisplay })
   if (measured > labelW) numSize *= labelW / measured
 
-  const cx = L.x + labelW / 2
+  // 整块作为一体在标签列内居中，块内各行左对齐（逐行居中会让重心偏右）
+  const name = MONTH_NAMES_EN[meta.month - 1]
+  let nameSize = labelW * 0.16 * scale
+  const nameW = surface.measure(name, { size: nameSize, family: p.fontDisplay, tracking: 0.15 })
+  if (nameW > labelW) nameSize *= labelW / nameW
+
+  const yearText = String(meta.year)
+  const yearSize = labelW * 0.135 * scale
+  const gz = yearGanZhi(meta.year, meta.month)
+  const gzText = `${gz.ganZhi} · ${gz.zodiac}`
+  const gzSize = labelW * 0.1 * scale
+
+  const numW = surface.measure(monthText, { size: numSize, family: p.fontDisplay })
+  const yearW = surface.measure(yearText, { size: yearSize, family: p.fontText, tracking: 0.18 })
+  const gzW = surface.measure(gzText, { size: gzSize, family: p.fontText })
+  const blockW = Math.min(labelW, Math.max(numW, nameW, yearW, gzW))
+  const left = L.x + Math.max(0, (labelW - blockW) / 2)
+
   let cy = L.y
-  surface.text(monthText, cx, cy + numSize * 0.72, {
+  surface.text(monthText, left, cy + numSize * 0.72, {
     size: numSize,
     family: p.fontDisplay,
     baseline: 'alphabetic',
-    align: 'center',
     color: p.accent,
   })
   cy += numSize * 0.94
 
-  // 英文月份，随标签列宽度收缩
-  let nameSize = labelW * 0.16 * scale
-  const name = MONTH_NAMES_EN[meta.month - 1]
-  const nameW = surface.measure(name, { size: nameSize, family: p.fontDisplay, tracking: 0.15 })
-  if (nameW > labelW) nameSize *= labelW / nameW
-  surface.text(name, cx, cy + nameSize * 0.82, {
+  surface.text(name, left, cy + nameSize * 0.82, {
     size: nameSize,
     family: p.fontDisplay,
     baseline: 'alphabetic',
-    align: 'center',
     color: p.accent,
     tracking: 0.15,
   })
   cy += nameSize * 1.85
 
-  const yearSize = labelW * 0.135 * scale
-  surface.text(String(meta.year), cx, cy + yearSize * 0.82, {
+  surface.text(yearText, left, cy + yearSize * 0.82, {
     size: yearSize,
     family: p.fontText,
     baseline: 'alphabetic',
-    align: 'center',
     color: INK2,
     tracking: 0.18,
   })
   cy += yearSize * 1.9
 
-  const gz = yearGanZhi(meta.year, meta.month)
-  const gzSize = labelW * 0.1 * scale
-  surface.text(`${gz.ganZhi} · ${gz.zodiac}`, cx, cy + gzSize * 0.84, {
+  surface.text(gzText, left, cy + gzSize * 0.84, {
     size: gzSize,
     family: p.fontText,
     baseline: 'alphabetic',
-    align: 'center',
     color: MUTED,
   })
 

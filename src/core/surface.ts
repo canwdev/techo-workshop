@@ -157,20 +157,32 @@ export class Surface {
     return c.measureText(content).width / this.scale
   }
 
-  /** 真实字形边界（mm）：用来把字号不同的两段文字按视觉顶边对齐 */
+  /**
+   * 真实字形边界（mm）。
+   * ascent/descent 用来让字号不同的文字按视觉顶边对齐；
+   * inkOffset 用来按“墨迹”而不是“字宽”做水平居中（数字 1 的左侧留白很大）。
+   */
   measureBox(
     content: string,
     s: TextStyle = {},
-  ): { width: number; ascent: number; descent: number } {
+  ): { width: number; ascent: number; descent: number; inkOffset: number } {
     const c = this.ctx
     c.font = this.fontString(s)
     const m = c.measureText(content)
     const fallback = (s.size ?? 3) * 0.78
+    const left = m.actualBoundingBoxLeft ?? 0
+    const right = m.actualBoundingBoxRight ?? m.width
     return {
       width: m.width / this.scale,
       ascent: (m.actualBoundingBoxAscent || fallback) / this.scale,
       descent: (m.actualBoundingBoxDescent ?? 0) / this.scale,
+      inkOffset: (left - right) / 2 / this.scale,
     }
+  }
+
+  /** 按墨迹居中：返回应当作为 align:'left' 起点的 x */
+  inkCenterX(content: string, centerX: number, s: TextStyle = {}): number {
+    return centerX + this.measureBox(content, s).inkOffset
   }
 
   /**

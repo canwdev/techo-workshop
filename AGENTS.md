@@ -27,7 +27,10 @@ src/
     geometry.ts   # buildSheet：单页 / 跨页、页边距、装订线、安全区
     surface.ts    # 以毫米为单位的 Canvas 绘制面（唯一的 px 转换处）
     render.ts     # drawSheet：预览与导出的唯一绘制入口
-    pdf.ts        # jsPDF 导出（跨页拆分 / 合并）
+    pages.ts      # iteratePageImages：分页 + 跨页拆分 + 分辨率封顶（导出三件套共用）
+    pdf.ts        # jsPDF 导出
+    images.ts     # PNG 打包成 zip（JSZip）
+    print.ts      # 浏览器打印：动态 @page + #print-root
     plan.ts       # 需要渲染的纸张列表（张数 / 单月 / 整年）
     calendar.ts   # 日期、农历、节气、节日、周网格
   data/
@@ -64,6 +67,12 @@ paperSize + entries(plan) ──► buildSheet() ──► SheetGeometry
 ```
 
 **不要为导出另写一套绘制逻辑。** 预览和导出的区别只有 `scale`（px/mm）。
+
+三条输出路径都从 `core/pages.ts` 的 `iteratePageImages()` 取页，一次只持有一张纸的画布：
+
+- `exportPdf()`：逐页 `addImage` 进 jsPDF，按真实 mm 建页。
+- `exportImages()`：逐页 `toBlob` 进 JSZip（PNG 已压缩，用 `STORE`）。
+- `printDocument()`：每页画成 `<img>` 塞进 `#print-root`，注入 `@page { size: Wmm Hmm; margin: 0 }` 后 `window.print()`，`afterprint` 里清理。打印样式在 `styles/main.css`，`@media print` 下只显示 `#print-root`。
 
 ## 5. 单位与坐标
 
@@ -150,15 +159,15 @@ export default {
 - 格内布局：`[公历数字]  [农历 / 节气 / 节日]`，**左对齐、共用同一条基线**。
   - 数字字号约为格宽的 32%，文字约为数字的 34%，都按格子尺寸推导。
   - **整页统一决定"并排还是换行"**：取全月最宽的一条文字，放得进数字右侧就全部并排，否则全部换到数字下方。不要逐格判断，否则同一页会出现两种排法。
-  - 对齐用 `surface.measureBox()` 取真实字形上下边界，按**视觉顶边**对齐，不要用 em 盒估算——数字与汉字的大写高度不一样。
+  - 数字用**固定基线**（`top + numSize * 0.74`）排，不要按字形包围盒算，否则 1 / 7 / 3 这种字高不同的数字会上下跳。
+  - 小字用 `surface.measureBox()` 的真实字形上边界对齐到数字顶部。
 - 文字优先级：**节日 > 节气 > 农历日**。有节日时普通农历日不显示，但节气始终保留（跟在节日后的第二行）。
 - 补班日在节日后加 ` · 班`；放不下时把 `· 班` 折到第二行，不要截断节日名。
 - 颜色只表达"这天是否休息"：放假（含普通周末）用主题色，补班日与工作日用墨色。**不再画 休 / 班 徽标。**
-- 字体分两个角色，都可由用户改：`fontDisplay`（数字与月份名）、`fontText`（农历、星期、年份）。参数类型是 `'font'`，选项来自 `core/fonts.ts`：内置「系统黑体 / 系统宋体」，点「读取本机字体」后通过 Local Font Access API 拉取本机字体（仅 Chromium 系，需用户手势 + 授权）。
-  字体列表有两条路，**默认走不需要权限的那条**：
-  1. `detectLocalFonts()`：用 canvas 测量候选字体与三个通用族的宽度差，判断是否安装。零权限、零弹窗，启动时跑一次（`main.ts`），Windows / macOS 常见中文字体各列了一份候选表。
-  2. `loadSystemFonts()`：Local Font Access API，能拿到**完整**列表但只支持 Chromium 且要用户手势 + 授权。`fontAccessSupported()` 判断支持（含 `isSecureContext`），`loadFontsIfGranted()` 在已授权时静默补全，失败区分 `unsupported / denied / error`。
-  改字体相关逻辑时不要只依赖第 2 条，否则用户在 Firefox / 非安全上下文下会一个字体都选不到。
+- 字体分两个角色，都可由用户改：`fontDisplay`（数字与月份名）、`fontText`（农历、星期、年份）。参数类型是 `'font'`，选项来自 `core/fonts.ts`：内置「系统黑体 / 系统宋体」+ 用 Local Font Access 读到的本机字体（`const availableFonts = await window.queryLocalFonts()`）。
+
+  ⚠️ **`queryLocalFonts` 挂在 `window` 上，不是 `navigator`**。写成 `navigator.queryLocalFonts` 会永远 `undefined`，表现为"浏览器不支持"且不弹授权——这是踩过的坑。
+  授权只能在用户手势里发起：`ParamControl` 挂载时先试一次（已授权会静默成功），失败就把「读取本机字体」按钮露出来。不要自造候选字体表去猜系统装了什么。
 - `fontScale` 是整页字号倍数（0.6–2，步长 0.1），只缩放文字不缩放线条；缩放后若并排放不下，会自动整体转为「数字在上、文字在下」。
 - 颜色默认值全部是灰度（`#1f1f1f / #5a5a5a / #8a8a8a`、线条 `#3a3a3a`），只有 `accent` 是红。色板见 `core/palette.ts`：`colorThemeOptions` 是 Material light 色盘（`rgb.light` 转成 hex），前面再拼一组中性灰阶。
 - 节日名做过滤：`^(世界|国际|全国)` 开头的主题日和「万圣节」不显示，避免挤占格子。

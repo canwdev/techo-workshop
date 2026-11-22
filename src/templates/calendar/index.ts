@@ -291,9 +291,9 @@ function drawDay(
   const numText = String(day.day)
   const numStyle = { size: m.numSize, family: p.fontDisplay }
   const numBox = surface.measureBox(numText, numStyle)
-  // 用真实字形边界对齐，数字与小字的顶边才会在同一条线上
   const top = cell.y + m.pad
-  const numBaseline = top + numBox.ascent
+  // 固定基线：按字形包围盒算会让 1 / 7 / 3 这种字高不同的数字上下跳
+  const numBaseline = top + m.numSize * 0.74
 
   surface.text(numText, cell.x + m.pad, numBaseline, {
     ...numStyle,
@@ -323,7 +323,7 @@ function drawDay(
   // 并排时顶边对齐；换行时落在数字下方
   const line1 = m.beside
     ? top + capBox.ascent
-    : numBaseline + numBox.descent + m.fs * 0.9 + capBox.ascent
+    : numBaseline + m.numSize * 0.26 + m.fs * 0.9 + capBox.ascent
 
   // 只有放假的节日用主题色，农历与节气一律墨色
   surface.text(fitText(surface, primary, maxW, capStyle), x, line1, {

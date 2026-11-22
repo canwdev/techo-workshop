@@ -2,10 +2,9 @@
 import { ElMessage } from 'element-plus'
 import 'element-plus/es/components/message/style/css'
 import {
-  detectedFonts,
   fontAccessSupported,
   fontOptions,
-  loadFontsIfGranted,
+  fontCount,
   loadSystemFonts,
   systemFontsLoaded,
 } from '@/core/fonts'
@@ -35,8 +34,11 @@ const text = computed(() => props.field as TextParam)
 const loadingFonts = ref(false)
 const canReadFonts = fontAccessSupported()
 
-onMounted(() => {
-  void loadFontsIfGranted()
+// 之前授权过的话这里会直接成功，不会弹窗；未授权则静默失败，等用户点按钮
+onMounted(async () => {
+  if (!canReadFonts || systemFontsLoaded.value) return
+  const result = await loadSystemFonts()
+  if (!result.ok) void 0
 })
 
 function setNumber(v: number | number[] | null | undefined): void {
@@ -147,15 +149,13 @@ async function readSystemFonts(): Promise<void> {
     />
 
     <p v-if="field.type === 'font'" class="hint">
-      <template v-if="systemFontsLoaded">已读取全部 {{ fontOptions.length - 2 }} 个本机字体</template>
+      <template v-if="systemFontsLoaded">已读取 {{ fontCount }} 个本机字体</template>
       <template v-else-if="canReadFonts">
         <button type="button" class="link" :disabled="loadingFonts" @click="readSystemFonts">
-          {{ loadingFonts ? '读取中…（需授权）' : '读取全部本机字体' }}
+          {{ loadingFonts ? '读取中…（浏览器会请求授权）' : '读取本机字体' }}
         </button>
-        <span v-if="detectedFonts > 0"> · 已识别 {{ detectedFonts }} 个</span>
       </template>
-      <template v-else-if="detectedFonts > 0">已识别 {{ detectedFonts }} 个本机字体</template>
-      <template v-else>未识别到本机字体，先用内置两项</template>
+      <template v-else>当前浏览器不支持读取本机字体（需 Chrome / Edge）</template>
     </p>
     <p v-if="field.hint" class="hint">{{ field.hint }}</p>
   </div>

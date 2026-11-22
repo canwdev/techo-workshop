@@ -357,13 +357,13 @@ function drawTitle(
   scale: number,
 ): number {
   const monthText = String(meta.month)
-  let numSize = labelW * 0.85 * scale
+  let numSize = labelW * 0.68 * scale
   const measured = surface.measure(monthText, { size: numSize, family: p.fontDisplay })
   if (measured > labelW) numSize *= labelW / measured
 
   // 标题一律贴左边距，与页面左边界对齐
   const name = MONTH_NAMES_EN[meta.month - 1]
-  let nameSize = labelW * 0.16 * scale
+  let nameSize = labelW * 0.135 * scale
   const nameW = surface.measure(name, { size: nameSize, family: p.fontDisplay, tracking: 0.15 })
   if (nameW > labelW) nameSize *= labelW / nameW
 

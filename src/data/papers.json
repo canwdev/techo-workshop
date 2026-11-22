@@ -1,0 +1,27 @@
+[
+  { "id": "tn-regular", "name": "TN 标准款", "group": "手账", "width": 110, "height": 210, "note": "Traveler's Notebook 常规内芯，最常用的手账尺寸" },
+  { "id": "tn-passport", "name": "TN 护照款", "group": "手账", "width": 89, "height": 124, "note": "口袋随身本" },
+  { "id": "hobonichi-a6", "name": "A6 文库", "group": "手账", "width": 105, "height": 148, "note": "Hobonichi Techo 原版 / 文库本" },
+  { "id": "hobonichi-a5", "name": "A5 手账", "group": "手账", "width": 148, "height": 210, "note": "Hobonichi Cousin / 一日一页" },
+  { "id": "weeks", "name": "Weeks 周计划", "group": "手账", "width": 94, "height": 187, "note": "Hobonichi Weeks 长条本" },
+  { "id": "b6-techo", "name": "B6 内芯", "group": "手账", "width": 128, "height": 182, "note": "常见 B6 手账内芯" },
+  { "id": "a5-slim", "name": "A5 窄版", "group": "手账", "width": 95, "height": 210, "note": "Slim 长条内芯，适合时间轴" },
+  { "id": "a7-note", "name": "A7 便签", "group": "手账", "width": 74, "height": 105, "note": "口袋便签，做索引页很好用" },
+
+  { "id": "a3", "name": "A3", "group": "ISO", "width": 297, "height": 420, "note": "" },
+  { "id": "a4", "name": "A4", "group": "ISO", "width": 210, "height": 297, "note": "家用打印机最常见" },
+  { "id": "a5", "name": "A5", "group": "ISO", "width": 148, "height": 210, "note": "" },
+  { "id": "a6", "name": "A6", "group": "ISO", "width": 105, "height": 148, "note": "" },
+  { "id": "b4", "name": "B4", "group": "ISO", "width": 250, "height": 353, "note": "" },
+  { "id": "b5", "name": "B5", "group": "ISO", "width": 176, "height": 250, "note": "" },
+  { "id": "b6", "name": "B6", "group": "ISO", "width": 125, "height": 176, "note": "" },
+
+  { "id": "cn-16k", "name": "16 开", "group": "国内开本", "width": 185, "height": 260, "note": "正度 16 开" },
+  { "id": "cn-16k-big", "name": "大 16 开", "group": "国内开本", "width": 210, "height": 285, "note": "接近 A4，国内印刷常用" },
+  { "id": "cn-32k", "name": "32 开", "group": "国内开本", "width": 130, "height": 184, "note": "正度 32 开" },
+  { "id": "cn-32k-big", "name": "大 32 开", "group": "国内开本", "width": 140, "height": 203, "note": "" },
+  { "id": "cn-64k", "name": "64 开", "group": "国内开本", "width": 92, "height": 126, "note": "口袋本" },
+
+  { "id": "letter", "name": "Letter", "group": "打印纸", "width": 215.9, "height": 279.4, "note": "美规 8.5 × 11 in" },
+  { "id": "legal", "name": "Legal", "group": "打印纸", "width": 215.9, "height": 355.6, "note": "美规 8.5 × 14 in" }
+]

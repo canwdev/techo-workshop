@@ -1,154 +1,172 @@
 # AGENTS.md
 
-给在本仓库工作的 AI / 开发者看的工程约定。**改动本文件管辖的内容前请先读完本文。**
+给在本仓库工作的 AI / 开发者看的工程约定。**改动本文管辖的内容前请先读完。**
 
 ## 1. 项目概览
 
-`手账工作室 / Techō Workshop` —— 纯前端单页工具：选择纸张 + 模版 → 调整参数 → 预览多页 → 导出可打印 PDF。
+`手账工作室 / Techō Workshop` —— 纯前端单页工具：选纸张 + 模版 → 调参数 → 预览多页 → 导出可打印 PDF。
 
-- 技术栈：Vite 8 + Vue 3.5（`<script setup>` + TypeScript）+ VueUse + Element Plus（按需自动导入）+ jsPDF + lunar-javascript。
-- 无后端、无远程接口，所有数据（纸张、模版、节假日）随构建产物一起打包，可离线运行。
-- 产品基调：**极简**、纸感、浅色、信息密度高、无多余装饰。
+- 技术栈：Vite 8 + Vue 3.5（`<script setup>` + TS）+ VueUse + Element Plus（按需自动导入）+ jsPDF + lunar-javascript。
+- 无后端、无远程请求：纸张、模版、节假日数据全部随构建产物打包，离线可用。
+- 基调：极简、纸感、浅色、信息密度高，不要装饰性图形。
 
-## 2. 常用命令
+## 2. 命令
 
 ```bash
-npm run dev      # 本地开发
-npm run build    # 类型检查 + 打包（vue-tsc -b && vite build）
+npm run dev      # 开发
+npm run build    # vue-tsc -b && vite build（提交前必须通过）
 npm run preview  # 预览产物
 ```
 
-## 3. 目录结构
+## 3. 目录
 
 ```
 src/
-  main.ts               # 入口
-  App.vue               # 三栏布局骨架
-  styles/main.css       # 设计 token + Element Plus 主题覆盖（唯一的全局样式入口）
-  core/                 # 与业务无关的渲染底座
-    units.ts            # mm ↔ px、纸张/页面几何
-    surfaces.ts         # Canvas 绘制面（mm 坐标 API）
-    render.ts           # 单页渲染 & 渲染调度
-    pdf.ts              # jsPDF 导出
+  core/
+    units.ts      # mm/px 换算、Box 几何工具
+    geometry.ts   # buildSheet：单页 / 跨页、页边距、装订线、安全区
+    surface.ts    # 以毫米为单位的 Canvas 绘制面（唯一的 px 转换处）
+    render.ts     # drawSheet：预览与导出的唯一绘制入口
+    pdf.ts        # jsPDF 导出（跨页拆分 / 合并）
+    plan.ts       # 需要渲染的纸张列表（张数 / 单月 / 整年）
+    calendar.ts   # 日期、农历、节气、节日、周网格
   data/
-    papers.json         # 纸张尺寸库
-    holidays/*.json     # 中国法定节假日（holiday-cn 数据，按年）
-    festivals.ts        # 农历/公历节日表（非放假类）
+    papers.json   # 纸张库（改这里即可加纸张）
+    papers.ts     # 纸张查询、横竖切换
+    holidays/     # 法定节假日（holiday-cn 数据，按年）
   templates/
-    types.ts            # 模版契约（TemplateDefinition / ParamField / DrawContext）
-    registry.ts         # 用 import.meta.glob 自动注册 ./<id>/index.ts
-    lines/              # 模版：普通线条内页
-    grid/               # 模版：网格内页
-    calendar/           # 模版：双页月历
+    types.ts      # 模版契约
+    registry.ts   # import.meta.glob 自动注册 ./<id>/index.ts
+    shared.ts     # 表格、徽标、文本截断等复用绘制
+    lines/ grid/ calendar/
   composables/
-    useSettings.ts      # 全局设置（localStorage 持久化）
-    usePreview.ts       # 预览渲染调度
+    useSettings.ts  # 全局设置 + localStorage 持久化
+    useDocument.ts  # 派生状态：模版、参数、纸张、sheets
   components/
-    layout/             # 顶栏 / 侧栏 / 舞台
-    panel/              # 纸张面板、模版面板、参数面板、参数控件
+    layout/TopBar.vue
+    panel/{PaperPanel,TemplatePanel,Inspector,ParamControl}.vue
+    preview/{PreviewStage,SheetView}.vue
+    ui/SegmentedControl.vue
 ```
 
-## 4. 关键数据流
+## 4. 数据流
 
 ```
-settings（localStorage）
-   │  paperId / orientation / customSize / margins / dpi / templateId / paramsByTemplate
-   ▼
-PageGeometry ──► Sheet（单页或跨页 spread）──► Template.draw(ctx)
-                                                    │  只调用 Surface 的 mm API
-                                                    ▼
-                                          Canvas（预览，按 devicePixelRatio 放大）
-                                          Canvas（导出，按 dpi 放大）──► jsPDF（mm）
+useSettings（localStorage：纸张/方向/边距/装订线/dpi/模版/参数）
+   │
+   ▼  useDocument
+paperSize + entries(plan) ──► buildSheet() ──► SheetGeometry
+                                                   │
+                                        drawSheet(canvas, …)   ← 唯一绘制入口
+                                                   │
+                             ┌─────────────────────┴─────────────────────┐
+                     SheetView（预览，按视口懒渲染）            exportPdf（PNG → jsPDF）
 ```
 
-**渲染只有一个真实实现：`core/render.ts`。** 预览和导出共用同一个 `draw` 调用，只是 `scale`（px/mm）不同。不要把预览或导出逻辑写进模版。
+**不要为导出另写一套绘制逻辑。** 预览和导出的区别只有 `scale`（px/mm）。
 
-## 5. 单位与坐标（最容易踩坑）
+## 5. 单位与坐标
 
-- 所有模版、纸张、边距、线宽、字号**一律用毫米（mm）**。
-- 坐标系原点在**页面左上角**，x 向右、y 向下，与 canvas 一致。
-- 像素换算只在 `Surface` 内部发生：`px = mm * scale`，`scale = dpi / 25.4`。
-- 线宽默认 0.2–0.3 mm（约 0.57–0.85 pt）；小于 0.1 mm 打印会消失。
-- 字号用 mm 表达（如 3.2 mm ≈ 9 pt），换算 `pt = mm * 2.835`。
-- 模版里**禁止**出现 `px` 常量、`devicePixelRatio`、`canvas` 直接操作。
+- 纸张、边距、线宽、字号一律用**毫米**。`px = mm × scale`，`scale = dpi / 25.4`，只发生在 `Surface` 内部。
+- 坐标原点在**整张纸**左上角，x 向右、y 向下。
+- `SheetGeometry.size` 是**整张纸**：跨页时宽度 = 2 × 页面宽。单页尺寸看 `sheet.pages[i].box`。
+- 线宽 0.15–0.3 mm 是常见内页线；小于 0.1 mm 打印会消失。
+- 模版内禁止出现 `px`、`devicePixelRatio`、直接操作 canvas。
 
-## 6. 纸张（data/papers.json）
+## 6. 纸张
 
-```jsonc
-{
-  "id": "a5",
-  "name": "A5",
-  "group": "ISO",
-  "width": 148,
-  "height": 210,
-  "note": "最通用的手账内页"
-}
-```
+`data/papers.json`：`{ id, name, group, width, height, note }`，`group` ∈ `手账 | ISO | 国内开本 | 打印纸`。
+横竖切换只交换宽高（`resolvePaperSize`），不新增条目。自定义纸张走 `paperId === 'custom'` + 设置里的 `customWidth/Height`。
 
-- 分组：`ISO`（A3–A6、B4–B6）、`CN`（国内开本 16/32/64 开）、`PRINT`（Letter/Legal）、`TECHO`（手账专用：TN 标准/护照、Weeks、B6、A5 slim 等）、`CUSTOM`（用户自定义，运行时生成，不写回文件）。
-- `paperId = "custom"` 时读取 `settings.customSize`，宽高限制 40–500 mm。
-- 跨页模版的可用区域 = `2 × width`（中间扣掉 `gutter` 装订线）。
+## 7. 模版
 
-## 7. 模版开发指南
-
-新增一个模版 = 建一个目录 + 一个 `index.ts`，`registry.ts` 会自动发现，无需改任何注册表。
+加模版 = 新建 `src/templates/<id>/index.ts` 默认导出对象，`registry.ts` 自动发现，无需改注册表。
 
 ```ts
-// src/templates/dot/index.ts
 import type { TemplateDefinition } from '../types'
 
+type DotParams = { pitch: number; color: string }
+
 export default {
-  id: 'dot',                 // 唯一，等于目录名
-  name: '点阵内页',
+  id: 'dot',
+  name: '点阵',
   group: '内页',
   description: '均匀点阵，适合子弹笔记',
-  layout: 'tile',            // tile：以物理尺寸平铺填满；fit：整版等比缩放到内容区
+  layout: 'tile',        // tile: 物理尺寸平铺；spread: 整幅跨页布局
+  spread: false,         // 是否为「左右两页」模版
+  needsMonth: false,     // 是否需要年月
+  defaultCount: 8,       // 单页模版的默认张数
   params: [
-    { key: 'pitch', type: 'number', label: '点距', unit: 'mm', min: 3, max: 20, step: 0.5, default: 5 },
+    { key: 'pitch', type: 'number', label: '点距', default: 5, min: 3, max: 20, step: 0.5, unit: 'mm' },
     { key: 'color', type: 'color', label: '颜色', default: '#b9b4ab' },
   ],
   draw(ctx) {
-    // ctx.box 为一个页面的可绘制区（已扣除页边距/装订线），单位 mm
-    for (let y = ctx.box.y; y <= ctx.box.bottom; y += ctx.params.pitch) {
-      for (let x = ctx.box.x; x <= ctx.box.right; x += ctx.params.pitch) {
-        ctx.surface.dot(x, y, 0.3, ctx.params.color)
+    const p = ctx.params as DotParams
+    for (const frame of ctx.frames) {
+      for (let y = frame.y; y <= frame.y + frame.height; y += p.pitch) {
+        for (let x = frame.x; x <= frame.x + frame.width; x += p.pitch) {
+          ctx.surface.dot(x, y, 0.35, p.color)
+        }
       }
     }
   },
-} satisfies TemplateDefinition
+} satisfies TemplateDefinition<DotParams>
 ```
+
+`DrawContext` 提供：
+
+| 字段 | 说明 |
+| --- | --- |
+| `surface` | 毫米绘制 API：`line / hline / vline / polyline / rect / fillRect / dot / text / measure / clip / group` |
+| `params` | 已与默认值合并的参数 |
+| `meta` | `{ year, month }` |
+| `sheet` | `SheetGeometry`，含 `size`、`pages[]`（`box` / `content` / `gutterSide`） |
+| `frames` | `tile`：每页的 `content`；`spread`：整幅 `content` 并集 |
+| `frame` | `frames[0]` |
+| `pageNumber` / `guides` | 起始页码；预览辅助线开关 |
 
 约定：
 
-- `layout: 'tile'`：间距、字号等都是**物理尺寸**，换纸张只改变行/列数量，不缩放，永远填满。线条、网格、点阵用这个。
-- `layout: 'fit'`：模版声明 `design: { width, height }` 的设计稿尺寸，渲染时等比缩放到内容区（`contain`），并允许上下留白居中；若 `fill: true` 则用 `cover` 裁切填满。日历用这个。
-- 跨页：`spread: true`，此时 `ctx.pages` 为 2 个页面盒，`ctx.spread` 为整幅盒；模版自己决定内容怎么跨越订口。
-- 参数定义在 `params`，右侧面板由 `ParamField` 自动渲染，**不要手写设置项 UI**。支持的 `type`：`number | color | select | switch | month | text`。
-- 通用绘制逻辑（等分列、表格、文本基线、圆角、装订线避让）抽到 `core/` 或模版的 `shared.ts`，不要复制粘贴。
+- 参数一律通过 `params` 声明，右栏由 `ParamControl` 自动生成，**不要手写设置项 UI**。类型：`number | color | select | switch | month | text`。
+- 换纸张时的两种正确行为：
+  - `tile`：间距/字号是物理尺寸，换纸张只改变行列数量，永远填满 → 用于线条、网格、点阵。
+  - `spread`：所有尺寸从页面盒按比例推导，换纸张自动缩放并填满 → 用于日历。
+- 跨页模版要用 `sheet.pages[0].content` / `sheet.pages[1].content` 精确分区，避免内容落进中缝。
+- 通用绘制放 `templates/shared.ts`（`drawTable`、`drawBadge`、`fitText`），不要复制粘贴。
 
-## 8. 节假日与日历
+### 已实现模版
 
-- 农历/节气：`lunar-javascript`（离线包），`Solar.fromYmd(y, m, d).getLunar()`。
-- 法定节假日 + 调休：`holiday-cn` 数据格式，按年存放在 `data/holidays/<year>.json`：
+- `lines` 普通线条：行距、首行偏移、线宽、颜色。
+- `grid` 网格：格边长、线宽、颜色、中线加粗。
+- `calendar` 月历（双页）：见下。
 
-```jsonc
-{ "year": 2026, "days": [{ "name": "春节", "date": "2026-02-17", "isOffDay": true }] }
-```
+### 月历布局约定
 
-- 年份无数据时**降级**：只显示农历/节气/传统节日，不显示「休 / 班」角标，并在参数面板提示「该年份调休数据未内置」。不要静默失败，也不要发网络请求。
-- 中文习惯：一周默认从**周一**开始（可在参数里切换周日）；节日名用中文；不出现「大安/友引」这类六曜。
+- 一周默认从**周一**开始（可切周日），周末用强调色。
+- 左页 = 标签列 + 3 列；右页 = 4 列。**标签列宽 = 内容宽 / 4**，这样 3 列与 4 列宽度自然相等，跨页看起来是一张表。
+- 行数 = 当月周数（4–6），行高 = 可用高度 / 周数 → 任何纸张都填满。
+- 格内：左上公历数字，右上农历/节气/月名，数字下方节日名，右下角「休 / 班」徽标。
+- 标签列：月大数字 + 中文月名 + 年份 + 干支，底部叠放上月/下月迷你月历。
+
+## 8. 日历数据
+
+- 农历、节气、传统节日：`lunar-javascript`（离线包）。
+- 法定节假日与调休：`data/holidays/<year>.json`，字段 `{ name, date, off }`，`off: 1` = 休、`0` = 调休上班。数据源 [holiday-cn](https://github.com/NateScarlet/holiday-cn)。
+- 加年份：JSON 放进目录并在 `data/holidays/index.ts` 的 `FILES` 登记。
+- 缺年份时**降级**：只显示农历/节气，不显示休班，右栏给出提示。不得发网络请求。
 
 ## 9. 持久化
 
-- Key：`techo-workshop.v1`，单一 JSON，VueUse `useLocalStorage` 读写。
-- 结构含 `version`，升级时写迁移函数，**不要清空用户数据**。
-- 模版参数按 `templateId` 分组存储，切换模版不丢参数。
+- 单键 `techo-workshop.v1`，VueUse `useLocalStorage`，含 `version`。
+- 参数按 `templateId` 分组存 `params`，切模版不丢。
+- 升级时写迁移，**不要清空用户数据**。
 
-## 10. 代码与 UI 约定
+## 10. 代码与 UI
 
-- 组件：`<script setup lang="ts">`；组合式函数返回 `ref`/`computed`。
-- 自动导入已开启（`vue`、`@vueuse/core`、`el-*` 组件），不需要手写 import；类型声明在 `src/types/*.d.ts`。
-- 样式：scoped CSS + `styles/main.css` 里的 CSS 变量；颜色一律用变量，禁止散落 hex。
-- 视觉：圆角 ≤ 8px、边框 1px `--c-border`、阴影只在纸张上使用；不使用渐变/彩色图标。
-- 新增依赖前先确认能否用现有栈解决；UI 控件优先 Element Plus，不自造轮子。
-- 提交前必须 `npm run build` 通过（含类型检查）。
+- 组件一律 `<script setup lang="ts">`；逻辑放 composable，组件只做展示。
+- `useDocument()` 是单例，多个组件共享同一份派生状态。
+- 自动导入已开启（`vue`、`@vueuse/core`、`el-*`），`src/types/*.d.ts` 由插件生成；`ElMessage` 等 API 需显式 import 并单独引入样式。
+- 样式：scoped CSS + `styles/main.css` 的 CSS 变量；颜色用变量，不散落 hex（模版内部的印刷色除外）。
+- 视觉：圆角 ≤ 8px、1px 边框、阴影只给纸张、无渐变。
+- 预览性能：只渲染视口附近的纸张（IntersectionObserver），离屏后释放画布位图。
+- 提交前必须 `npm run build` 通过。

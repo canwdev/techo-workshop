@@ -79,6 +79,9 @@ paperSize + entries(plan) ──► buildSheet() ──► SheetGeometry
 - 纸张、边距、线宽、字号一律用**毫米**。`px = mm × scale`，`scale = dpi / 25.4`，只发生在 `Surface` 内部。
 - 坐标原点在**整张纸**左上角，x 向右、y 向下。
 - `SheetGeometry.size` 是**整张纸**：跨页时宽度 = 2 × 页面宽。单页尺寸看 `sheet.pages[i].box`。
+- 装订线的落位由 `SheetConfig` 决定，两种情形互斥：
+  - 跨页（`spread: true`）：装订线固定在中缝（左页右沿、右页左沿），`bindingSide` 不参与计算。
+  - 单页：`bindingSide`（`left` / `right`）指定**首张**装订线在哪侧，`mirrorGutter` 打开时偶数页自动镜像到另一侧。右栏「首张装订侧」改的就是它。
 - 线宽 0.15–0.3 mm 是常见内页线；小于 0.1 mm 打印会消失。
 - 模版内禁止出现 `px`、`devicePixelRatio`、直接操作 canvas。
 

@@ -13,6 +13,14 @@ const orientationOptions = [
   { label: '横', value: 'landscape' },
 ]
 
+const bindingOptions = [
+  { label: '左', value: 'left' },
+  { label: '右', value: 'right' },
+]
+
+/** 展开成两页时装订线固定在中缝，单页且装订线为 0 时也没有意义 */
+const showBindingSide = computed(() => !template.value.spread && settings.value.gutter > 0)
+
 const sizeHint = computed(() => {
   const p = findPaper(settings.value.paperId)
   if (settings.value.paperId === CUSTOM_PAPER_ID) return '自定义尺寸'
@@ -104,7 +112,25 @@ const spreadWidth = computed(() => fmtNum(paperSize.value.width * 2))
       </div>
     </div>
 
-    <p class="note">展开成两页时中缝宽 {{ fmtNum(settings.gutter) }} mm，双面打印自动镜像。</p>
+    <div v-if="showBindingSide" class="row">
+      <span class="row-label">首张装订侧</span>
+      <SegmentedControl
+        :options="bindingOptions"
+        :model-value="settings.bindingSide"
+        small
+        @update:model-value="(v) => (settings.bindingSide = v as 'left' | 'right')"
+      />
+    </div>
+
+    <p class="note">
+      <template v-if="template.spread">
+        展开成两页时装订线落在中缝，宽 {{ fmtNum(settings.gutter) }} mm。
+      </template>
+      <template v-else-if="settings.gutter > 0">
+        首张的装订线在{{ settings.bindingSide === 'left' ? '左' : '右' }}侧，双面打印时偶数页自动镜像。
+      </template>
+      <template v-else>装订线为 0，不额外收缩内容区。</template>
+    </p>
 
     <div v-if="template.spread" class="meta-line">
       展开宽度 <span class="mono">{{ spreadWidth }}</span> mm

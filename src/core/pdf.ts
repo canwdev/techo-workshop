@@ -87,8 +87,11 @@ export async function exportPdf(opts: ExportOptions): Promise<{ pages: number }>
 
     const split = opts.template.spread && !opts.mergeSpread
     if (split) {
-      push(cropHalf(canvas, 0), item.sheet.size.width, item.sheet.size.height)
-      push(cropHalf(canvas, 1), item.sheet.size.width, item.sheet.size.height)
+      // 每一半都是「一页」的大小，不是整幅
+      const pageW = item.sheet.pages[0].box.width
+      const pageH = item.sheet.pages[0].box.height
+      push(cropHalf(canvas, 0), pageW, pageH)
+      push(cropHalf(canvas, 1), pageW, pageH)
     } else {
       push(canvas, item.sheet.size.width, item.sheet.size.height)
     }

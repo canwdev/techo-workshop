@@ -54,14 +54,25 @@ export default {
     const scale = clamp(Number(p.fontScale) || 1, 0.5, 2)
     const cols = Number(p.columns) === 4 ? 4 : 3
     const rows = Math.ceil(12 / cols)
+
+    // 顶部年份：占一条横带，月份格子从它下方开始
+    const yearSize = clamp(Math.min(C.height * 0.075, C.width * 0.2), 5, 36) * scale
+    surface.text(String(meta.year), C.x, C.y + yearSize * 0.8, {
+      size: yearSize,
+      family: p.fontDisplay,
+      baseline: 'alphabetic',
+      color: p.accent,
+    })
+
+    const gridTop = C.y + yearSize * 1.55
     const cellW = C.width / cols
-    const cellH = C.height / rows
+    const cellH = (C.height - (gridTop - C.y)) / rows
 
     for (let m = 1; m <= 12; m++) {
       const col = (m - 1) % cols
       const row = Math.floor((m - 1) / cols)
       const x = C.x + col * cellW
-      const y = C.y + row * cellH
+      const y = gridTop + row * cellH
       drawMonth(surface, x, y, cellW, cellH, meta.year, m, p, scale)
     }
   },
@@ -81,32 +92,45 @@ function drawMonth(
   const pad = Math.min(w, h) * 0.06
   const inner = w - pad * 2
 
-  // 月号 + 英文名
+  // 月号 + 英文名同一行：01 January
   const numSize = clamp(Math.min(w * 0.26, h * 0.12), 3, 14) * scale
-  surface.text(String(month).padStart(2, '0'), x + pad, y + pad + numSize * 0.78, {
+  const labelText = String(month).padStart(2, '0')
+  const baseline = y + pad + numSize * 0.78
+  surface.text(labelText, x + pad, baseline, {
     size: numSize,
     family: p.fontDisplay,
     baseline: 'alphabetic',
     color: p.accent,
   })
 
-  let headBottom = y + pad + numSize * 1.05
+  const headBottom = baseline + numSize * 0.3
   if (p.showName) {
-    const nameSize = clamp(numSize * 0.34, 1.6, 4.2)
-    surface.text(
-      fitText(surface, MONTH_NAMES_EN[month - 1], inner, { size: nameSize, family: p.fontText }),
-      x + pad,
-      headBottom + nameSize * 1.1,
-      { size: nameSize, family: p.fontText, baseline: 'alphabetic', color: MUTED },
-    )
-    headBottom += nameSize * 1.8
+    const nameSize = clamp(numSize * 0.5, 1.6, 7)
+    const gap = numSize * 0.32
+    const numW = surface.measure(labelText, { size: numSize, family: p.fontDisplay })
+    const rest = inner - numW - gap
+    if (rest > nameSize * 2) {
+      const full = MONTH_NAMES_EN[month - 1]
+      const style = { size: nameSize, family: p.fontText }
+      // 列窄时先退成三字母缩写，实在放不下才省略号
+      let name = full
+      if (surface.measure(full, style) > rest) {
+        const abbr = full.slice(0, 3)
+        name = surface.measure(abbr, style) <= rest ? abbr : fitText(surface, full, rest, style)
+      }
+      surface.text(name, x + pad + numW + gap, baseline, {
+        ...style,
+        baseline: 'alphabetic',
+        color: MUTED,
+      })
+    }
   }
 
   const grid = buildMonthGrid(year, month, 1)
   const cellW = inner / 7
   const headSize = clamp(cellW * 0.5, 1.3, 3)
 
-  let top = headBottom + h * 0.05
+  let top = headBottom + h * 0.065
   if (p.showWeekday) {
     const labels = weekdayLabels(1)
     for (let i = 0; i < 7; i++) {

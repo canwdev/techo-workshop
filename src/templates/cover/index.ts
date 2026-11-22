@@ -10,6 +10,8 @@ type CoverParams = {
   showLines: boolean
   lineGap: number
   showGanzhi: boolean
+  /** 干支自定义文字：空 → 自动生成；全空格 → 隐藏且不占高度 */
+  ganzhiText: string
   accent: string
   lineColor: string
   lineWidth: number
@@ -48,6 +50,14 @@ export default {
       hint: '书写线间距；行数按填满下方区域取整',
     },
     { key: 'showGanzhi', type: 'switch', label: '干支', default: true },
+    {
+      key: 'ganzhiText',
+      type: 'text',
+      label: '干支文字',
+      default: '',
+      placeholder: '丙午 · 马',
+      hint: '留空自动生成；只填空格则整行隐藏、不占高度',
+    },
     {
       key: 'fontDisplay',
       type: 'font',
@@ -89,9 +99,13 @@ export default {
 
     let y = C.y
 
-    if (p.showGanzhi) {
+    // 空 → 自动干支；填了内容 → 用填的；只有空格 → 整行不画，也不留高度
+    const rawGz = typeof p.ganzhiText === 'string' ? p.ganzhiText : ''
+    const gzText = rawGz === '' ? `${gz.ganZhi} · ${gz.zodiac}` : rawGz
+
+    if (p.showGanzhi && gzText.trim() !== '') {
       const gzSize = C.height * 0.022 * scale
-      surface.text(`${gz.ganZhi} · ${gz.zodiac}`, C.x, y + gzSize * 0.85, {
+      surface.text(gzText, C.x, y + gzSize * 0.85, {
         size: gzSize,
         family: p.fontText,
         baseline: 'alphabetic',

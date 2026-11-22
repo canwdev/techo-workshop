@@ -42,7 +42,7 @@ const EXTRA_MIN_WIDTH = 22
 
 export default {
   id: 'calendar',
-  name: '月历（双页）',
+  name: '月历',
   group: '日历',
   description: '一个月份铺满左右两页，含农历、节气、节日与补班标记',
   layout: 'spread',

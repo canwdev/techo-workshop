@@ -66,6 +66,18 @@ export class Surface {
     return mm * this.scale
   }
 
+  /**
+   * 把横线的 y / 竖线的 x 对齐到设备像素中心。
+   * 0.2 mm 的线在预览里只有 1 px 左右，落在像素边界时会被抗锯齿摊成两条半透明线，
+   * 看上去「一条粗一条细」；对齐后每条线都正好压在一个像素上。
+   */
+  private snapAxis(v: number, widthPx: number): number {
+    const p = v * this.scale
+    const odd = Math.max(1, Math.round(widthPx)) % 2 === 1
+    const snapped = odd ? Math.floor(p) + 0.5 : Math.round(p)
+    return snapped / this.scale
+  }
+
   private applyStroke(s: Stroke = {}): void {
     const c = this.ctx
     // 预览时线宽可能小于 1px，保底 0.6px 以免完全消失
@@ -79,9 +91,22 @@ export class Surface {
   line(x1: number, y1: number, x2: number, y2: number, s: Stroke = {}): void {
     const c = this.ctx
     this.applyStroke(s)
+
+    // 正交线对齐像素，斜线保持原样
+    const w = Math.max(0.6, this.px(s.width ?? 0.2))
+    let ax = x1
+    let ay = y1
+    let bx = x2
+    let by = y2
+    if (y1 === y2) {
+      ay = by = this.snapAxis(y1, w)
+    } else if (x1 === x2) {
+      ax = bx = this.snapAxis(x1, w)
+    }
+
     c.beginPath()
-    c.moveTo(this.px(x1), this.px(y1))
-    c.lineTo(this.px(x2), this.px(y2))
+    c.moveTo(this.px(ax), this.px(ay))
+    c.lineTo(this.px(bx), this.px(by))
     c.stroke()
   }
 

@@ -183,7 +183,7 @@ export default {
       }
     })
 
-    const titleBottom = drawTitle(surface, L, labelW, meta, p, scale)
+    const titleBottom = drawTitle(surface, L, labelW, sheet.pages[0].box.x, meta, p, scale)
 
     // 额外信息：标签列够宽才放得下迷你月历，太窄直接不显示
     if (p.showExtra && labelW >= EXTRA_MIN_WIDTH) {
@@ -352,6 +352,7 @@ function drawTitle(
   surface: Surface,
   L: Box,
   labelW: number,
+  pageLeft: number,
   meta: { year: number; month: number },
   p: CalendarParams,
   scale: number,
@@ -361,7 +362,6 @@ function drawTitle(
   const measured = surface.measure(monthText, { size: numSize, family: p.fontDisplay })
   if (measured > labelW) numSize *= labelW / measured
 
-  // 标题一律贴左边距，与页面左边界对齐
   const name = MONTH_NAMES_EN[meta.month - 1]
   let nameSize = labelW * 0.135 * scale
   const nameW = surface.measure(name, { size: nameSize, family: p.fontDisplay, tracking: 0.15 })
@@ -373,38 +373,38 @@ function drawTitle(
   const gzText = `${gz.ganZhi} · ${gz.zodiac}`
   const gzSize = labelW * 0.1 * scale
 
-  const left = L.x
+  // 四行各自居中：中轴取「纸张左边缘 → 表格左边界」这段视觉留白的中点。
+  // 用内容区中点会显得偏右（页边距也算在留白里），所以不按 labelW 算。
+  const axis = (pageLeft + L.x + labelW) / 2
 
   let cy = L.y
-  surface.text(monthText, left, cy + numSize * 0.72, {
-    size: numSize,
-    family: p.fontDisplay,
+  const numStyle = { size: numSize, family: p.fontDisplay }
+  surface.text(monthText, surface.inkCenterX(monthText, axis, numStyle), cy + numSize * 0.72, {
+    ...numStyle,
     baseline: 'alphabetic',
     color: p.accent,
   })
   cy += numSize * 0.94
 
-  surface.text(name, left, cy + nameSize * 0.82, {
-    size: nameSize,
-    family: p.fontDisplay,
+  const nameStyle = { size: nameSize, family: p.fontDisplay, tracking: 0.15 }
+  surface.text(name, surface.inkCenterX(name, axis, nameStyle), cy + nameSize * 0.82, {
+    ...nameStyle,
     baseline: 'alphabetic',
     color: p.accent,
-    tracking: 0.15,
   })
   cy += nameSize * 1.85
 
-  surface.text(yearText, left, cy + yearSize * 0.82, {
-    size: yearSize,
-    family: p.fontText,
+  const yearStyle = { size: yearSize, family: p.fontText, tracking: 0.18 }
+  surface.text(yearText, surface.inkCenterX(yearText, axis, yearStyle), cy + yearSize * 0.82, {
+    ...yearStyle,
     baseline: 'alphabetic',
     color: INK2,
-    tracking: 0.18,
   })
   cy += yearSize * 1.9
 
-  surface.text(gzText, left, cy + gzSize * 0.84, {
-    size: gzSize,
-    family: p.fontText,
+  const gzStyle = { size: gzSize, family: p.fontText }
+  surface.text(gzText, surface.inkCenterX(gzText, axis, gzStyle), cy + gzSize * 0.84, {
+    ...gzStyle,
     baseline: 'alphabetic',
     color: MUTED,
   })

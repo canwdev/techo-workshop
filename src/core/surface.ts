@@ -168,7 +168,14 @@ export class Surface {
   ): { width: number; ascent: number; descent: number; inkOffset: number } {
     const c = this.ctx
     c.font = this.fontString(s)
+
+    // 字距会影响墨迹宽度，居中时必须一起算
+    const spacing = c as CanvasRenderingContext2D & { letterSpacing?: string }
+    const tracked = spacing.letterSpacing !== undefined
+    if (s.tracking && tracked) spacing.letterSpacing = `${this.px(s.tracking)}px`
     const m = c.measureText(content)
+    if (s.tracking && tracked) spacing.letterSpacing = '0px'
+
     const fallback = (s.size ?? 3) * 0.78
     const left = m.actualBoundingBoxLeft ?? 0
     const right = m.actualBoundingBoxRight ?? m.width

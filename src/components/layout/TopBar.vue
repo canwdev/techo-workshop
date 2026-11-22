@@ -21,9 +21,16 @@ function safeName(input: string): string {
 
 function baseName(): string {
   const paper = findPaper(settings.value.paperId)?.name ?? '自定义'
-  const stamp = template.value.needsYear
-    ? settings.value.startMonth.slice(0, 4)
-    : settings.value.startMonth
+  const date = settings.value.startDate
+  const mode = template.value.dateMode
+  const stamp =
+    mode === 'year'
+      ? date.slice(0, 4)
+      : mode === 'month'
+        ? date.slice(0, 7)
+        : mode === 'none'
+          ? `${settings.value.count}张`
+          : date
   return safeName(`手账工作室-${template.value.name}-${paper}-${stamp}`)
 }
 

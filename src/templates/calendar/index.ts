@@ -47,7 +47,7 @@ export default {
   description: '一个月份铺满左右两页，含农历、节气、节日与补班标记',
   layout: 'spread',
   spread: true,
-  needsMonth: true,
+  dateMode: 'month',
   params: [
     {
       key: 'weekStart',

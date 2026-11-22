@@ -14,7 +14,7 @@ const template = {
   description: '横线内页，行距、颜色、线宽可调',
   layout: 'tile',
   spread: false,
-  needsMonth: false,
+  dateMode: 'none',
   defaultCount: 8,
   params: [
     {

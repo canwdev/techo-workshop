@@ -14,7 +14,7 @@ const template = {
   description: '方格网，适合子弹笔记与图表',
   layout: 'tile',
   spread: false,
-  needsMonth: false,
+  dateMode: 'none',
   defaultCount: 8,
   params: [
     {

@@ -25,8 +25,7 @@ export default {
   description: '一年一张的封面，年份大字 + 横向书写线',
   layout: 'tile',
   spread: false,
-  needsMonth: false,
-  needsYear: true,
+  dateMode: 'year',
   params: [
     {
       key: 'subtitle',

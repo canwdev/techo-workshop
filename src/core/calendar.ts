@@ -149,6 +149,12 @@ export function buildMonthGrid(year: number, month: number, weekStart: 0 | 1 = 1
 }
 
 /** 周一到周日（或周日起）排列的星期标签 */
+/** 取某一天的信息（复用月度网格的缓存） */
+export function dayInfoOf(date: Date, weekStart: 0 | 1 = 1): DayInfo | undefined {
+  const grid = buildMonthGrid(date.getFullYear(), date.getMonth() + 1, weekStart)
+  return grid.days.find((d) => d.day === date.getDate())
+}
+
 export function weekdayLabels(weekStart: 0 | 1): string[] {
   return Array.from({ length: 7 }, (_, i) => WEEKDAY_LABELS[(i + weekStart) % 7])
 }

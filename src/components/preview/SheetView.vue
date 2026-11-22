@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { drawSheet } from '@/core/render'
 import type { SheetGeometry } from '@/core/geometry'
-import type { MonthMeta, ParamValues, TemplateDefinition } from '@/templates/types'
+import type { PageMeta, ParamValues, TemplateDefinition } from '@/templates/types'
 
 const props = defineProps<{
   sheet: SheetGeometry
   template: TemplateDefinition
   params: ParamValues
-  meta: MonthMeta
+  meta: PageMeta
   pageNumber: number
   /** canvas 像素 / 毫米 */
   scale: number

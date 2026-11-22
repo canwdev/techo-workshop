@@ -2,7 +2,7 @@
 import ParamControl from './ParamControl.vue'
 import SegmentedControl from '@/components/ui/SegmentedControl.vue'
 import { useDocument } from '@/composables/useDocument'
-import { parseMonth } from '@/core/plan'
+import { addDays, formatDate, formatMonth, parseDate, startOfWeek } from '@/core/plan'
 import { HOLIDAY_YEARS, hasHolidayData } from '@/data/holidays'
 
 const { settings, template, params, pageTotal, setParam, resetParams } = useDocument()
@@ -18,15 +18,38 @@ const dpiOptions = [
   { label: '600', value: 600 },
 ]
 
-const year = computed(() => parseMonth(settings.value.startMonth).year)
-const holidayMissing = computed(() => template.value.needsMonth && !hasHolidayData(year.value))
+const anchor = computed(() => parseDate(settings.value.startDate))
+const year = computed(() => anchor.value.getFullYear())
+const holidayMissing = computed(
+  () => template.value.dateMode === 'month' && !hasHolidayData(year.value),
+)
 
-/** 只按年走的模版（封面）用这个；写回 startMonth 的年份，与月历共用同一个锚点 */
-const yearValue = computed({
-  get: () => settings.value.startMonth.slice(0, 4),
+const monthValue = computed({
+  get: () => formatMonth(anchor.value),
   set: (v: string) => {
-    if (v) settings.value.startMonth = `${v}-01`
+    if (v) settings.value.startDate = `${v}-01`
   },
+})
+
+const yearValue = computed({
+  get: () => String(anchor.value.getFullYear()),
+  set: (v: string) => {
+    if (v) settings.value.startDate = `${v}-01-01`
+  },
+})
+
+const dateValue = computed({
+  get: () => formatDate(anchor.value),
+  set: (v: string) => {
+    if (v) settings.value.startDate = v
+  },
+})
+
+/** 周模版：显示实际渲染的起止日期，避免“选了周三却从周一开始”的疑惑 */
+const weekRange = computed(() => {
+  const first = startOfWeek(anchor.value, 1)
+  const last = addDays(first, 6)
+  return `${first.getMonth() + 1} 月 ${first.getDate()} 日 – ${last.getMonth() + 1} 月 ${last.getDate()} 日`
 })
 </script>
 
@@ -37,11 +60,11 @@ const yearValue = computed({
         <span class="panel-title">内容</span>
       </div>
 
-      <template v-if="template.needsMonth">
+      <template v-if="template.dateMode === 'month'">
         <div class="row">
           <span class="row-label">月份</span>
           <el-date-picker
-            v-model="settings.startMonth"
+            v-model="monthValue"
             type="month"
             value-format="YYYY-MM"
             format="YYYY 年 M 月"
@@ -60,15 +83,14 @@ const yearValue = computed({
           />
         </div>
         <p class="note">
-          {{ settings.scope === 'year' ? '整年 12 个月，一次出 24 页' : '单个展开跨页' }} · 共
-          {{ pageTotal }} 页
+          {{ settings.scope === 'year' ? '整年 12 个月' : '单月' }} · 共 {{ pageTotal }} 页
         </p>
         <p v-if="holidayMissing" class="warn">
           {{ year }} 年的放假安排未内置（现有 {{ HOLIDAY_YEARS[0] }}–{{ HOLIDAY_YEARS[HOLIDAY_YEARS.length - 1] }}），将不显示「休 / 班」。
         </p>
       </template>
 
-      <template v-else-if="template.needsYear">
+      <template v-else-if="template.dateMode === 'year'">
         <div class="row">
           <span class="row-label">年份</span>
           <el-date-picker
@@ -81,7 +103,38 @@ const yearValue = computed({
             class="picker"
           />
         </div>
-        <p class="note">一张封面 · 共 {{ pageTotal }} 页</p>
+        <p class="note">一张 · 共 {{ pageTotal }} 页</p>
+      </template>
+
+      <template v-else-if="template.dateMode === 'week' || template.dateMode === 'day'">
+        <div class="row">
+          <span class="row-label">{{ template.dateMode === 'week' ? '起始' : '日期' }}</span>
+          <el-date-picker
+            v-model="dateValue"
+            type="date"
+            value-format="YYYY-MM-DD"
+            format="YYYY-MM-DD"
+            :clearable="false"
+            size="small"
+            class="picker"
+          />
+        </div>
+        <div class="row">
+          <span class="row-label">张数</span>
+          <div class="row-control">
+            <el-input-number
+              v-model="settings.count"
+              :min="1"
+              :max="60"
+              :controls="false"
+              size="small"
+              class="dim"
+            />
+            <span class="unit">{{ template.dateMode === 'week' ? '周' : '天' }}</span>
+          </div>
+        </div>
+        <p v-if="template.dateMode === 'week'" class="note">实际从 {{ weekRange }} 开始</p>
+        <p class="note">共 {{ pageTotal }} 页</p>
       </template>
 
       <template v-else>

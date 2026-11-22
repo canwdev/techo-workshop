@@ -1,9 +1,9 @@
 import { useLocalStorage } from '@vueuse/core'
-import { currentMonth, formatMonth } from '@/core/plan'
+import { formatDate } from '@/core/plan'
 import type { ParamValues } from '@/templates/types'
 
 export const STORAGE_KEY = 'techo-workshop.v1'
-export const SETTINGS_VERSION = 1
+export const SETTINGS_VERSION = 2
 
 export interface Settings {
   version: number
@@ -27,8 +27,8 @@ export interface Settings {
   /** 内页模版张数 */
   count: number
   scope: 'single' | 'year'
-  /** YYYY-MM */
-  startMonth: string
+  /** 锚点日期 YYYY-MM-DD：月/周/日模版都从这天起算 */
+  startDate: string
   params: Record<string, ParamValues>
 }
 
@@ -50,12 +50,29 @@ function createDefaults(): Settings {
     templateId: 'lines',
     count: 8,
     scope: 'single',
-    startMonth: formatMonth(currentMonth()),
+    startDate: formatDate(new Date()),
     params: {},
   }
 }
 
+// 先读原始存档：mergeDefaults 会把缺的键补成默认值，补完就看不出是老数据了
+const legacyRaw = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as {
+      startMonth?: string
+      startDate?: string
+    } | null
+  } catch {
+    return null
+  }
+})()
+
 const state = useLocalStorage<Settings>(STORAGE_KEY, createDefaults(), { mergeDefaults: true })
+
+// v1 → v2：startMonth(YYYY-MM) 升级成 startDate(YYYY-MM-DD)，保住用户选过的月份
+if (legacyRaw?.startMonth && !legacyRaw.startDate) {
+  state.value.startDate = `${legacyRaw.startMonth}-01`
+}
 
 if (state.value.version !== SETTINGS_VERSION) {
   state.value = { ...createDefaults(), ...state.value, version: SETTINGS_VERSION }

@@ -39,10 +39,19 @@ function zoomBy(delta: number): void {
   zoom.value = clamp(Math.round((zoom.value + delta) * 100) / 100, 0.4, 3)
 }
 
-function labelOf(meta: { year: number; month: number }, index: number): string {
-  if (template.value.needsMonth) return `${meta.year} 年 ${meta.month} 月`
-  if (template.value.needsYear) return `${meta.year} 年`
-  return `第 ${index + 1} 张`
+function labelOf(meta: { year: number; month: number; day: number }, index: number): string {
+  switch (template.value.dateMode) {
+    case 'month':
+      return `${meta.year} 年 ${meta.month} 月`
+    case 'year':
+      return `${meta.year} 年`
+    case 'week':
+      return `${meta.month} 月 ${meta.day} 日 那周`
+    case 'day':
+      return `${meta.month} 月 ${meta.day} 日`
+    default:
+      return `第 ${index + 1} 张`
+  }
 }
 </script>
 

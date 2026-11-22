@@ -103,8 +103,7 @@ export default {
   description: '均匀点阵，适合子弹笔记',
   layout: 'tile',        // tile: 物理尺寸平铺；spread: 整幅跨页布局
   spread: false,         // 是否为「左右两页」模版
-  needsMonth: false,     // 是否需要年月
-  needsYear: false,      // 只需要年份（一年一张，如封面）；与 needsMonth 互斥
+  dateMode: 'none',      // 时间粒度：none 按张数 / month / year / week / day
   defaultCount: 8,       // 单页模版的默认张数
   params: [
     { key: 'pitch', type: 'number', label: '点距', default: 5, min: 3, max: 20, step: 0.5, unit: 'mm' },
@@ -135,7 +134,19 @@ export default {
 | `frame` | `frames[0]` |
 | `pageNumber` / `guides` | 起始页码；预览辅助线开关 |
 
-按年出图的模版（`needsYear`）：`planSheets` 只产出一张，`meta.month` 固定为 1，右栏显示年份选择器（写入 `startMonth` 的年份，与月历共用同一个锚点）。
+### 时间粒度（dateMode）
+
+`planSheets` 按 `dateMode` 决定出几张、每张代表哪段时间，右栏也跟着换选择器：
+
+| dateMode | 出图 | 右栏 | meta |
+| --- | --- | --- | --- |
+| `none` | 按「张数」重复 | 张数 | 锚点日期 |
+| `month` | 单月 1 张 / 整年 12 张 | 月份 + 范围 | 该月 1 日 |
+| `year` | 1 张 | 年份 | 该年 1 月 1 日 |
+| `week` | 连续 N 周 | 起始日期 + 周数 | 该周**周一** |
+| `day` | 连续 N 天 | 日期 + 天数 | 当天 |
+
+所有粒度共用同一个锚点 `settings.startDate`（YYYY-MM-DD），月/年选择器只是写回它的前面几位。`meta` 统一是 `{ year, month, day, date }`，模版按需取。
 
 约定：
 
@@ -148,10 +159,21 @@ export default {
 
 ### 已实现模版
 
+内页（`dateMode: 'none'`，按张数）
+
 - `lines` 普通线条：行距、首行偏移、线宽、颜色。
+- `dot` 点阵：点距、点径、颜色；居中取整保证左右留白对称。
+- `todo` 待办清单：单/双栏、行距、方框大小、横线开关。
+- `week` 周计划（`dateMode: 'week'`）：一周七天，每天 N 条书写线，左侧星期 + 日期 + 农历。
+- `day` 日计划（`dateMode: 'day'`）：页眉大日期 + 农历/节气/节日，下方 6–24 点逐小时横线。
+- `habit` 习惯打卡（`dateMode: 'month'`）：左侧标签列 + 当月逐日列，表头标日号、周末用主题色。
+
+日历
+
+- `year` 年度总览（`dateMode: 'year'`）：3×4 或 4×3 排下十二个迷你月历。
 - `grid` 网格：格边长、线宽、颜色、中线加粗。
 - `calendar` 月历（双页）：见下。格内为「数字 + 农历/节气/节日」，节日优先于农历，补班用「· 班」。
-- `cover` 年度封面：单页、只吃年份（`needsYear: true`），上部干支 + 年份大字 + 副标题，下部按 `lineGap` 等分行高铺书写线（顶线兼作分隔线，**最下面一条不画**，让末行保持开放），不画角线。
+- `cover` 年度封面（`dateMode: 'year'`）：单页，上部干支 + 年份大字 + 副标题，下部按 `lineGap` 等分行高铺书写线（顶线兼作分隔线，**最下面一条不画**，让末行保持开放），不画角线。
 
 ### 月历布局约定
 

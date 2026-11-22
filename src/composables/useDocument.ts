@@ -1,6 +1,6 @@
 import { computed } from 'vue'
 import { buildSheet, type SheetGeometry } from '@/core/geometry'
-import { planSheets, parseMonth, totalPages, type PlanEntry } from '@/core/plan'
+import { parseDate, planSheets, totalPages, type PlanEntry } from '@/core/plan'
 import type { Size } from '@/core/units'
 import { resolvePaperSize } from '@/data/papers'
 import { getTemplate } from '@/templates/registry'
@@ -27,13 +27,13 @@ function create() {
     }),
   )
 
-  const start = computed(() => parseMonth(settings.value.startMonth))
+  const anchor = computed(() => parseDate(settings.value.startDate))
 
   const entries = computed<PlanEntry[]>(() =>
     planSheets(template.value, {
       count: settings.value.count,
       scope: settings.value.scope,
-      start: start.value,
+      anchor: anchor.value,
     }),
   )
 

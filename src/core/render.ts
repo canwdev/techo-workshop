@@ -1,13 +1,13 @@
 import type { SheetGeometry } from './geometry'
 import { Surface } from './surface'
 import type { Box } from './units'
-import type { MonthMeta, ParamValues, TemplateDefinition } from '@/templates/types'
+import type { PageMeta, ParamValues, TemplateDefinition } from '@/templates/types'
 
 export interface DrawSheetOptions {
   sheet: SheetGeometry
   template: TemplateDefinition
   params: ParamValues
-  meta: MonthMeta
+  meta: PageMeta
   /** 每毫米多少像素 */
   scale: number
   pageNumber: number

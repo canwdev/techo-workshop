@@ -1,10 +1,10 @@
 import type { SheetGeometry } from './geometry'
 import { drawSheet } from './render'
-import type { MonthMeta, ParamValues, TemplateDefinition } from '@/templates/types'
+import type { PageMeta, ParamValues, TemplateDefinition } from '@/templates/types'
 
 export interface PageJob {
   sheet: SheetGeometry
-  meta: MonthMeta
+  meta: PageMeta
   pageNumber: number
 }
 

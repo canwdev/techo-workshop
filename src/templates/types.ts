@@ -42,15 +42,24 @@ export type ParamField =
 export type ParamValue = string | number | boolean
 export type ParamValues = Record<string, ParamValue>
 
-export interface MonthMeta {
+/**
+ * 每张纸对应的日期。
+ * 年/月模版只用 year/month，周/日模版用完整 date。
+ */
+export interface PageMeta {
   year: number
   month: number
+  day: number
+  date: Date
 }
+
+/** 模版依赖的时间粒度 */
+export type DateMode = 'none' | 'month' | 'year' | 'week' | 'day'
 
 export interface DrawContext<P extends ParamValues = ParamValues> {
   surface: Surface
   params: P
-  meta: MonthMeta
+  meta: PageMeta
   sheet: SheetGeometry
   /** tile 模版：每个页面的可绘制区；spread 模版：整幅可绘制区 */
   frames: Box[]
@@ -69,10 +78,8 @@ export interface TemplateDefinition<P extends ParamValues = ParamValues> {
   /** tile：按物理尺寸平铺填满；spread：整幅布局，跨页输出 */
   layout: 'tile' | 'spread'
   spread: boolean
-  /** 是否依赖年月 */
-  needsMonth: boolean
-  /** 是否只需要年份（一年一张，如封面） */
-  needsYear?: boolean
+  /** 时间粒度：none 按张数，month 按年月，year 一年一张，week 按周，day 按天 */
+  dateMode: DateMode
   params: ParamField[]
   /** 单页模版默认生成张数 */
   defaultCount?: number

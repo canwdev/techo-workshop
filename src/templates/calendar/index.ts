@@ -361,7 +361,7 @@ function drawTitle(
   const measured = surface.measure(monthText, { size: numSize, family: p.fontDisplay })
   if (measured > labelW) numSize *= labelW / measured
 
-  // 整块作为一体在标签列内居中，块内各行左对齐（逐行居中会让重心偏右）
+  // 标题一律贴左边距，与页面左边界对齐
   const name = MONTH_NAMES_EN[meta.month - 1]
   let nameSize = labelW * 0.16 * scale
   const nameW = surface.measure(name, { size: nameSize, family: p.fontDisplay, tracking: 0.15 })
@@ -373,11 +373,7 @@ function drawTitle(
   const gzText = `${gz.ganZhi} · ${gz.zodiac}`
   const gzSize = labelW * 0.1 * scale
 
-  const numW = surface.measure(monthText, { size: numSize, family: p.fontDisplay })
-  const yearW = surface.measure(yearText, { size: yearSize, family: p.fontText, tracking: 0.18 })
-  const gzW = surface.measure(gzText, { size: gzSize, family: p.fontText })
-  const blockW = Math.min(labelW, Math.max(numW, nameW, yearW, gzW))
-  const left = L.x + Math.max(0, (labelW - blockW) / 2)
+  const left = L.x
 
   let cy = L.y
   surface.text(monthText, left, cy + numSize * 0.72, {

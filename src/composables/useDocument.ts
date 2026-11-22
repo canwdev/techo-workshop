@@ -1,4 +1,4 @@
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { buildSheet, type SheetGeometry } from '@/core/geometry'
 import { parseDate, planSheets, totalPages, type PlanEntry } from '@/core/plan'
 import type { Size } from '@/core/units'
@@ -15,10 +15,6 @@ function create() {
   const settings = useSettings()
 
   const template = computed(() => getTemplate(settings.value.templateId))
-
-  const params = computed<ParamValues>(() =>
-    mergeParams(template.value, settings.value.params[template.value.id]),
-  )
 
   const paperSize = computed<Size>(() =>
     resolvePaperSize(settings.value.paperId, settings.value.orientation, {
@@ -37,6 +33,31 @@ function create() {
     }),
   )
 
+  /** 第一张纸的日期：自动参数（干支等）按它推算 */
+  const headMeta = computed(
+    () => entries.value[0]?.meta ?? { year: anchor.value.getFullYear(), month: anchor.value.getMonth() + 1 },
+  )
+
+  // 自动参数的临时覆盖值：不落盘；记下它属于哪一年，换年份即失效
+  const overrides = ref<Record<string, { year: number; values: ParamValues }>>({})
+
+  const params = computed<ParamValues>(() => {
+    const tpl = template.value
+    const saved = { ...(settings.value.params[tpl.id] ?? {}) }
+    const auto = tpl.autoParams
+
+    // 自动参数以当前上下文为准，存档里的旧值直接忽略（保证不持久化）
+    if (auto) for (const key of auto.keys) delete saved[key]
+
+    const merged = mergeParams(tpl, saved)
+    if (auto) Object.assign(merged, auto.compute(headMeta.value))
+
+    const mine = overrides.value[tpl.id]
+    if (mine && mine.year === headMeta.value.year) Object.assign(merged, mine.values)
+
+    return merged
+  })
+
   const sheets = computed<DocSheet[]>(() =>
     entries.value.map((entry) => ({
       ...entry,
@@ -51,6 +72,7 @@ function create() {
         gutter: settings.value.gutter,
         mirrorGutter: settings.value.mirrorGutter,
         bindingSide: settings.value.bindingSide,
+        spreadBinding: settings.value.spreadBinding,
         safeInset: settings.value.safeInset,
         firstPageNumber: entry.pageNumber,
       }),
@@ -60,12 +82,22 @@ function create() {
   const pageTotal = computed(() => totalPages(entries.value, template.value))
 
   function setParam(key: string, value: ParamValue): void {
-    const id = template.value.id
-    settings.value.params[id] = { ...params.value, [key]: value }
+    const tpl = template.value
+
+    // 自动参数：只改内存里的临时值，不写存档；换年份自动回到重算结果
+    if (tpl.autoParams?.keys.includes(key)) {
+      const prev = overrides.value[tpl.id]
+      const values = prev && prev.year === headMeta.value.year ? prev.values : {}
+      overrides.value[tpl.id] = { year: headMeta.value.year, values: { ...values, [key]: value } }
+      return
+    }
+
+    settings.value.params[tpl.id] = { ...(settings.value.params[tpl.id] ?? {}), [key]: value }
   }
 
   function resetParams(): void {
     delete settings.value.params[template.value.id]
+    delete overrides.value[template.value.id]
   }
 
   function selectTemplate(id: string): void {

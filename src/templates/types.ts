@@ -81,6 +81,15 @@ export interface TemplateDefinition<P extends ParamValues = ParamValues> {
   /** 时间粒度：none 按张数，month 按年月，year 一年一张，week 按周，day 按天 */
   dateMode: DateMode
   params: ParamField[]
+  /**
+   * 依赖上下文自动计算的参数（例如随年份变化的干支）。
+   * 这些键**不写入 localStorage**，每次按当前 meta 重算；用户在界面上改过的值
+   * 只保留到年份/锚点变化为止，随后自动回到重算值。
+   */
+  autoParams?: {
+    keys: string[]
+    compute: (meta: { year: number; month: number }) => ParamValues
+  }
   /** 单页模版默认生成张数 */
   defaultCount?: number
   draw(ctx: DrawContext<P>): void

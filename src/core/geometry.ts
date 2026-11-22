@@ -13,6 +13,12 @@ export interface SheetConfig {
   mirrorGutter: boolean
   /** 单页模版的装订侧 */
   bindingSide: BindingSide
+  /**
+   * 双页展开时的装订位置：
+   * - spine（默认）：中缝，左页右沿 + 右页左沿（折页 / 骑马订）
+   * - left / right：整张纸的左沿 / 右沿（整张装订成册，不折）
+   */
+  spreadBinding?: 'spine' | 'left' | 'right'
   /** 打印机不可打印区域，四边额外收缩 */
   safeInset: number
   /** 本张纸的起始页码（1 起） */
@@ -53,8 +59,11 @@ export function buildSheet(size: Size, config: SheetConfig): SheetGeometry {
 
     if (count === 2) {
       leaf = i === 0 ? 'left' : 'right'
-      // 展开时装订线在中缝：左页右沿、右页左沿
-      gutterSide = i === 0 ? 'right' : 'left'
+      // 展开时默认装订线在中缝；也可以让整张纸的左沿 / 右沿留装订边
+      const mode = config.spreadBinding ?? 'spine'
+      if (mode === 'spine') gutterSide = i === 0 ? 'right' : 'left'
+      else if (mode === 'left') gutterSide = i === 0 ? 'left' : 'none'
+      else gutterSide = i === 1 ? 'right' : 'none'
     } else if (config.gutter > 0) {
       const mirrored = config.mirrorGutter && pageNumber % 2 === 0
       const base = config.bindingSide

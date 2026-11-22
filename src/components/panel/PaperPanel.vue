@@ -18,8 +18,26 @@ const bindingOptions = [
   { label: '右', value: 'right' },
 ]
 
-/** 展开成两页时装订线固定在中缝，单页且装订线为 0 时也没有意义 */
-const showBindingSide = computed(() => !template.value.spread && settings.value.gutter > 0)
+const spreadBindingOptions = [
+  { label: '中缝', value: 'spine' },
+  { label: '左沿', value: 'left' },
+  { label: '右沿', value: 'right' },
+]
+
+/** 装订线为 0 时选边没有意义 */
+const showBinding = computed(() => settings.value.gutter > 0)
+
+const noteText = computed(() => {
+  const g = fmtNum(settings.value.gutter)
+  if (settings.value.gutter <= 0) return '装订线为 0，不额外收缩内容区。'
+  if (template.value.spread) {
+    const side = settings.value.spreadBinding
+    if (side === 'left') return `装订线在整张纸的左沿（${g} mm），中缝不留白。`
+    if (side === 'right') return `装订线在整张纸的右沿（${g} mm），中缝不留白。`
+    return `装订线落在两页之间的中缝（${g} mm），适合折页 / 骑马订。`
+  }
+  return `首张的装订线在${settings.value.bindingSide === 'left' ? '左' : '右'}侧，双面打印时偶数页自动镜像。`
+})
 
 const sizeHint = computed(() => {
   const p = findPaper(settings.value.paperId)
@@ -112,7 +130,17 @@ const spreadWidth = computed(() => fmtNum(paperSize.value.width * 2))
       </div>
     </div>
 
-    <div v-if="showBindingSide" class="row">
+    <div v-if="showBinding && template.spread" class="row">
+      <span class="row-label">装订位置</span>
+      <SegmentedControl
+        :options="spreadBindingOptions"
+        :model-value="settings.spreadBinding"
+        small
+        @update:model-value="(v) => (settings.spreadBinding = v as 'spine' | 'left' | 'right')"
+      />
+    </div>
+
+    <div v-if="showBinding && !template.spread" class="row">
       <span class="row-label">首张装订侧</span>
       <SegmentedControl
         :options="bindingOptions"
@@ -122,15 +150,7 @@ const spreadWidth = computed(() => fmtNum(paperSize.value.width * 2))
       />
     </div>
 
-    <p class="note">
-      <template v-if="template.spread">
-        展开成两页时装订线落在中缝，宽 {{ fmtNum(settings.gutter) }} mm。
-      </template>
-      <template v-else-if="settings.gutter > 0">
-        首张的装订线在{{ settings.bindingSide === 'left' ? '左' : '右' }}侧，双面打印时偶数页自动镜像。
-      </template>
-      <template v-else>装订线为 0，不额外收缩内容区。</template>
-    </p>
+    <p class="note">{{ noteText }}</p>
 
     <div v-if="template.spread" class="meta-line">
       展开宽度 <span class="mono">{{ spreadWidth }}</span> mm

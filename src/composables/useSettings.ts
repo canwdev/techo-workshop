@@ -17,6 +17,8 @@ export interface Settings {
   gutter: number
   mirrorGutter: boolean
   bindingSide: 'left' | 'right'
+  /** 双页展开时装订线的落位：中缝 / 整张纸左沿 / 右沿 */
+  spreadBinding: 'spine' | 'left' | 'right'
   /** 打印机安全区（mm） */
   safeInset: number
   dpi: number
@@ -43,6 +45,7 @@ function createDefaults(): Settings {
     gutter: 6,
     mirrorGutter: true,
     bindingSide: 'left',
+    spreadBinding: 'spine',
     safeInset: 0,
     dpi: 300,
     splitSpread: true,

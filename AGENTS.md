@@ -79,9 +79,10 @@ paperSize + entries(plan) ──► buildSheet() ──► SheetGeometry
 - 纸张、边距、线宽、字号一律用**毫米**。`px = mm × scale`，`scale = dpi / 25.4`，只发生在 `Surface` 内部。
 - 坐标原点在**整张纸**左上角，x 向右、y 向下。
 - `SheetGeometry.size` 是**整张纸**：跨页时宽度 = 2 × 页面宽。单页尺寸看 `sheet.pages[i].box`。
-- 装订线的落位由 `SheetConfig` 决定，两种情形互斥：
-  - 跨页（`spread: true`）：装订线固定在中缝（左页右沿、右页左沿），`bindingSide` 不参与计算。
+- 装订线的落位由 `SheetConfig` 决定，单页与跨页各有一套参数：
   - 单页：`bindingSide`（`left` / `right`）指定**首张**装订线在哪侧，`mirrorGutter` 打开时偶数页自动镜像到另一侧。右栏「首张装订侧」改的就是它。
+  - 跨页：`spreadBinding` 决定落位——`spine`（默认）在中缝，左页右沿 + 右页左沿，适合折页 / 骑马订；`left` / `right` 落在**整张纸的外沿**（整张装订、不折），此时只有最外那一页收缩，两页内容宽会差一个装订线宽度。右栏「装订位置」改的就是它。
+  - 跨页不做偶数页镜像：一叠横版纸的装订边永远在同一物理侧。
 - 线宽 0.15–0.3 mm 是常见内页线；小于 0.1 mm 打印会消失。
 - 模版内禁止出现 `px`、`devicePixelRatio`、直接操作 canvas。
 
@@ -108,6 +109,8 @@ export default {
   spread: false,         // 是否为「左右两页」模版
   dateMode: 'none',      // 时间粒度：none 按张数 / month / year / week / day
   defaultCount: 8,       // 单页模版的默认张数
+  // 随上下文自动重算、且**不写存档**的参数（如封面随年份变化的干支）
+  autoParams: { keys: ['ganzhiText'], compute: ({ year }) => ({ ganzhiText: ganzhiLine(year) }) },
   params: [
     { key: 'pitch', type: 'number', label: '点距', default: 5, min: 3, max: 20, step: 0.5, unit: 'mm' },
     { key: 'color', type: 'color', label: '颜色', default: '#b9b4ab' },
@@ -176,7 +179,7 @@ export default {
 - `year` 年度总览（`dateMode: 'year'`）：顶部一行年份大字（主题色），下面 3×4 或 4×3 排下十二个迷你月历；每个月的表头是 `01 January` 这种「月号 + 英文名」**同一行**（列窄时自动退成 `Feb` 三字母，再窄才省略号）。
 - `grid` 网格：格边长、线宽、颜色、中线加粗。
 - `calendar` 月历：见下。格内为「数字 + 农历/节气/节日」，节日优先于农历，补班用「· 班」。
-- `cover` 年度封面（`dateMode: 'year'`）：单页，上部干支 + 年份大字 + 副标题（干支可自定义文字：参数留空用自动干支，填内容则替换，**只填空格则整行不画且不占高度**），下部按 `lineGap` 等分行高铺书写线（顶线兼作分隔线，**最下面一条不画**，让末行保持开放），不画角线。
+- `cover` 年度封面（`dateMode: 'year'`）：单页，上部干支 + 年份大字 + 副标题。干支文字是 `autoParams`：默认随年份生成，换年份自动刷新、不写存档；**删空（`''`）不画也不占高度，只填空格则保留空行**，下部按 `lineGap` 等分行高铺书写线（顶线兼作分隔线，**最下面一条不画**，让末行保持开放），不画角线。
 
 ### 月历布局约定
 

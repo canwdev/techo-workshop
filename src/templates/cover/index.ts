@@ -20,6 +20,12 @@ type CoverParams = {
 const INK2 = '#5a5a5a'
 const MUTED = '#8a8a8a'
 
+/** 某年的干支文字，如「丁未 · 羊」 */
+function ganzhiLine(year: number): string {
+  const gz = yearGanZhi(year, 6)
+  return `${gz.ganZhi} · ${gz.zodiac}`
+}
+
 export default {
   id: 'cover',
   name: '年度封面',
@@ -56,7 +62,7 @@ export default {
       label: '干支文字',
       default: '',
       placeholder: '丙午 · 马',
-      hint: '留空自动生成；只填空格则整行隐藏、不占高度',
+      hint: '随年份自动生成；删空则不占高度，只填空格会留一行空白',
     },
     {
       key: 'fontDisplay',
@@ -89,21 +95,23 @@ export default {
     { key: 'lineColor', type: 'color', label: '线条颜色', default: '#3a3a3a' },
     { key: 'accent', type: 'color', label: '主题色', default: '#b4443a', hint: '用于年份大字' },
   ],
+  // 干支文字跟年份走：换年份自动重算，且不写进存档
+  autoParams: {
+    keys: ['ganzhiText'],
+    compute: ({ year }) => ({ ganzhiText: ganzhiLine(year) }),
+  },
   draw(ctx) {
     const { surface } = ctx
     const p = ctx.params as CoverParams
     const C = ctx.frame
     const scale = clamp(Number(p.fontScale) || 1, 0.5, 3)
     const year = ctx.meta.year
-    const gz = yearGanZhi(year, 6)
 
     let y = C.y
 
-    // 空 → 自动干支；填了内容 → 用填的；只有空格 → 整行不画，也不留高度
-    const rawGz = typeof p.ganzhiText === 'string' ? p.ganzhiText : ''
-    const gzText = rawGz === '' ? `${gz.ganZhi} · ${gz.zodiac}` : rawGz
-
-    if (p.showGanzhi && gzText.trim() !== '') {
+    // 空字符串 = 删掉了，不画也不占高度；只填空格则留一行空白
+    const gzText = typeof p.ganzhiText === 'string' ? p.ganzhiText : ''
+    if (p.showGanzhi && gzText !== '') {
       const gzSize = C.height * 0.022 * scale
       surface.text(gzText, C.x, y + gzSize * 0.85, {
         size: gzSize,

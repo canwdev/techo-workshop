@@ -142,7 +142,7 @@ export default {
 
 ### 月历布局约定
 
-- 一周默认从**周一**开始（可切周日）。顶栏星期写作 `Mon 一` 这种「英文缩写 + 汉字」形式，字号随行高缩放；**星期栏不画任何边框**（不画竖线，表格也不画顶线），高度只占 3.8% 左右。
+- 一周默认从**周一**开始（可切周日）。顶栏星期写作 `Mon 一` 这种「英文缩写 + 汉字」形式，字号随行高缩放；**星期栏自身不画边框**（没有竖分隔线），高度只占 3.8% 左右；下面的日期格是四面封闭的完整表格。
 - 左页 = 标签列 + 3 列；右页 = 4 列。**标签列宽 = 内容宽 / 4**，这样 3 列与 4 列宽度自然相等，跨页看起来是一张表。
 - 表格只画**横线 + 内部竖线**，最左最右两边不画边框。
 - 行数 = 当月周数（4–6），行高 = 可用高度 / 周数 → 任何纸张都填满。
@@ -155,7 +155,10 @@ export default {
 - 补班日在节日后加 ` · 班`；放不下时把 `· 班` 折到第二行，不要截断节日名。
 - 颜色只表达"这天是否休息"：放假（含普通周末）用主题色，补班日与工作日用墨色。**不再画 休 / 班 徽标。**
 - 字体分两个角色，都可由用户改：`fontDisplay`（数字与月份名）、`fontText`（农历、星期、年份）。参数类型是 `'font'`，选项来自 `core/fonts.ts`：内置「系统黑体 / 系统宋体」，点「读取本机字体」后通过 Local Font Access API 拉取本机字体（仅 Chromium 系，需用户手势 + 授权）。
-  授权流程在 `core/fonts.ts`：`fontAccessSupported()` 判断支持（含 `isSecureContext`）→ `loadFontsIfGranted()` 在已授权时静默加载 → `loadSystemFonts()` 由点击触发并区分 `unsupported / denied / error` 三种失败。
+  字体列表有两条路，**默认走不需要权限的那条**：
+  1. `detectLocalFonts()`：用 canvas 测量候选字体与三个通用族的宽度差，判断是否安装。零权限、零弹窗，启动时跑一次（`main.ts`），Windows / macOS 常见中文字体各列了一份候选表。
+  2. `loadSystemFonts()`：Local Font Access API，能拿到**完整**列表但只支持 Chromium 且要用户手势 + 授权。`fontAccessSupported()` 判断支持（含 `isSecureContext`），`loadFontsIfGranted()` 在已授权时静默补全，失败区分 `unsupported / denied / error`。
+  改字体相关逻辑时不要只依赖第 2 条，否则用户在 Firefox / 非安全上下文下会一个字体都选不到。
 - `fontScale` 是整页字号倍数（0.6–2，步长 0.1），只缩放文字不缩放线条；缩放后若并排放不下，会自动整体转为「数字在上、文字在下」。
 - 颜色默认值全部是灰度（`#1f1f1f / #5a5a5a / #8a8a8a`、线条 `#3a3a3a`），只有 `accent` 是红。色板见 `core/palette.ts`：`colorThemeOptions` 是 Material light 色盘（`rgb.light` 转成 hex），前面再拼一组中性灰阶。
 - 节日名做过滤：`^(世界|国际|全国)` 开头的主题日和「万圣节」不显示，避免挤占格子。

@@ -15,11 +15,68 @@ const BUILTIN: FontEntry[] = [
 const SKIP =
   /^(symbol|wingdings|webdings|marlett|segoe (mdl2|fluent|ui emoji|ui symbol)|hololens|ms outlook|cascadia (code|mono))/i
 
+/**
+ * 候选字体表：用字形宽度探测是否已安装，不需要任何权限、不弹窗。
+ * 覆盖 macOS / Windows 常见中文字体 + 常用西文衬线、无衬线。
+ */
+const CANDIDATES = [
+  // macOS 中文
+  'PingFang SC',
+  'Hiragino Sans GB',
+  'Songti SC',
+  'STSong',
+  'Heiti SC',
+  'Kaiti SC',
+  'STKaiti',
+  'STFangsong',
+  'Yuanti SC',
+  'Lantinghei SC',
+  'Hannotate SC',
+  'Baoli SC',
+  'Weibei SC',
+  // Windows 中文
+  'Microsoft YaHei',
+  'Microsoft YaHei UI',
+  'SimSun',
+  'NSimSun',
+  'SimHei',
+  'KaiTi',
+  'FangSong',
+  'DengXian',
+  'Microsoft JhengHei',
+  'STZhongsong',
+  // 跨平台 / 思源
+  'Source Han Sans SC',
+  'Source Han Serif SC',
+  'Noto Sans SC',
+  'Noto Serif SC',
+  'FZShuTi',
+  'FZYaoti',
+  // 西文
+  'Georgia',
+  'Times New Roman',
+  'Helvetica Neue',
+  'Arial',
+  'Verdana',
+  'Optima',
+  'Didot',
+  'Baskerville',
+  'Garamond',
+  'Palatino',
+  'Futura',
+  'Consolas',
+  'Menlo',
+  'Courier New',
+]
+
 type LocalFontsNavigator = Navigator & {
   queryLocalFonts?: (options?: { postscriptNames?: string[] }) => Promise<Array<{ family?: string }>>
 }
 
 export const fontOptions = ref<FontEntry[]>([...BUILTIN])
+/** 无权限探测到的本机字体数量 */
+export const detectedFonts = ref(0)
+/** 是否已通过 API 拿到完整列表 */
 export const systemFontsLoaded = ref(false)
 
 /** Local Font Access 只有 Chromium 系支持，且要求安全上下文 */
@@ -27,6 +84,47 @@ export function fontAccessSupported(): boolean {
   return (
     typeof (navigator as LocalFontsNavigator).queryLocalFonts === 'function' && window.isSecureContext
   )
+}
+
+let probe: CanvasRenderingContext2D | null = null
+
+function probeContext(): CanvasRenderingContext2D | null {
+  if (probe) return probe
+  if (typeof document === 'undefined') return null
+  const canvas = document.createElement('canvas')
+  canvas.width = 240
+  canvas.height = 60
+  probe = canvas.getContext('2d')
+  return probe
+}
+
+const SAMPLE = 'mmmmmmmmmmlliWW中文測試＠'
+
+function measureWith(style: string): number {
+  const ctx = probeContext()
+  if (!ctx) return 0
+  ctx.font = style
+  return ctx.measureText(SAMPLE).width
+}
+
+/** 与三个通用族分别比较宽度，任一不同即说明这个字体真的装了 */
+function isInstalled(family: string): boolean {
+  const quoted = `'${family.replace(/["']/g, '')}'`
+  for (const base of ['monospace', 'sans-serif', 'serif']) {
+    const reference = measureWith(`72px ${base}`)
+    const candidate = measureWith(`72px ${quoted}, ${base}`)
+    if (reference > 0 && Math.abs(reference - candidate) > 0.5) return true
+  }
+  return false
+}
+
+/** 探测候选表里哪些字体装了，结果并入下拉。无权限、无弹窗。 */
+export function detectLocalFonts(): number {
+  if (!probeContext()) return 0
+  const found = CANDIDATES.filter(isInstalled).sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'))
+  detectedFonts.value = found.length
+  fontOptions.value = [...BUILTIN, ...found.map((name) => ({ label: name, value: name }))]
+  return found.length
 }
 
 export type FontLoadResult =
@@ -45,7 +143,7 @@ async function readFamilies(): Promise<string[]> {
   return [...families].sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'))
 }
 
-/** 读取本机字体。需在用户手势里调用，浏览器会弹一次授权。 */
+/** 通过 API 读取完整列表。需在用户手势里调用，浏览器会弹一次授权。 */
 export async function loadSystemFonts(): Promise<FontLoadResult> {
   if (!fontAccessSupported()) return { ok: false, reason: 'unsupported' }
   try {

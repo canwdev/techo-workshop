@@ -135,9 +135,9 @@ export default {
     const rightTable = box(R.x, gridTop, R.width, gridBottom - gridTop)
     const line = { color: p.lineColor, width: p.lineWidth }
 
-    // 只画横线与内部竖线，左右两端不要边框
-    drawTable(surface, leftTable, LEFT_COLS, weeks, line, false, false)
-    drawTable(surface, rightTable, 7 - LEFT_COLS, weeks, line, false, false)
+    // 日期格四面封闭；星期栏本身不画边框
+    drawTable(surface, leftTable, LEFT_COLS, weeks, line)
+    drawTable(surface, rightTable, 7 - LEFT_COLS, weeks, line)
 
     // 星期栏：Mon 一 / Tue 二，单元格之间也画分隔线
     const tables = [

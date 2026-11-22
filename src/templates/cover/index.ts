@@ -1,6 +1,6 @@
-import { MONTH_NAMES_EN, yearGanZhi } from '@/core/calendar'
-import type { Surface } from '@/core/surface'
+import { yearGanZhi } from '@/core/calendar'
 import { clamp, type Box } from '@/core/units'
+import { drawTable } from '../shared'
 import type { TemplateDefinition } from '../types'
 
 type CoverParams = {
@@ -8,25 +8,21 @@ type CoverParams = {
   fontText: string
   fontScale: number
   subtitle: string
-  showMonths: boolean
+  showLines: boolean
   showGanzhi: boolean
   accent: string
   lineColor: string
   lineWidth: number
 }
 
-const INK = '#1f1f1f'
 const INK2 = '#5a5a5a'
 const MUTED = '#8a8a8a'
-
-const COLS = 3
-const ROWS = 4
 
 export default {
   id: 'cover',
   name: '年度封面',
   group: '日历',
-  description: '一年一张的封面，含年份大字与十二个月索引',
+  description: '一年一张的封面，年份大字 + 横向书写线',
   layout: 'tile',
   spread: false,
   needsMonth: false,
@@ -40,16 +36,16 @@ export default {
       placeholder: 'PLANNER',
       hint: '年份下方的小字，可留空',
     },
-    { key: 'showMonths', type: 'switch', label: '十二月索引', default: true, hint: '下方列出 01–12 与英文月名' },
+    { key: 'showLines', type: 'switch', label: '书写线', default: true, hint: '副标题下方铺横向线条' },
     { key: 'showGanzhi', type: 'switch', label: '干支', default: true },
     {
       key: 'fontDisplay',
       type: 'font',
       label: '数字字体',
       default: 'display',
-      hint: '年份与月份数字',
+      hint: '年份数字',
     },
-    { key: 'fontText', type: 'font', label: '文字字体', default: 'sans', hint: '月名、干支、副标题' },
+    { key: 'fontText', type: 'font', label: '文字字体', default: 'sans', hint: '干支、副标题' },
     {
       key: 'fontScale',
       type: 'number',
@@ -121,89 +117,16 @@ export default {
       y += subSize * 2.1
     }
 
-    if (!p.showMonths) {
-      const P = ctx.sheet.pages[0].box
-      const margin = Math.max(0, (P.width - C.width) / 2)
-      drawCorners(
-        surface,
-        {
-          x: P.x + margin / 2,
-          y: P.y + margin / 2,
-          width: P.width - margin,
-          height: P.height - margin,
-        },
-        p,
-      )
-      return
-    }
+    if (!p.showLines) return
 
-    // 分隔线 + 十二个月索引，整体压在下半页
-    const gridTop = y + C.height * 0.07
-    const gridBottom = C.y + C.height
-    const gridH = Math.max(C.height * 0.2, gridBottom - gridTop)
+    // 书写区：等行高的横线，最上面一条同时当作与标题的分隔线
+    const startY = y + C.height * 0.06
+    const bottom = C.y + C.height
+    const available = bottom - startY
+    if (available <= C.height * 0.08) return
 
-    surface.hline(gridTop - C.height * 0.035, C.x, C.x + C.width, {
-      color: p.lineColor,
-      width: p.lineWidth,
-    })
-
-    const cellW = C.width / COLS
-    const cellH = gridH / ROWS
-    const numSize = Math.min(cellH * 0.34, cellW * 0.34) * scale
-    const nameSize = numSize * 0.32
-
-    for (let m = 1; m <= 12; m++) {
-      const col = (m - 1) % COLS
-      const row = Math.floor((m - 1) / COLS)
-      const x = C.x + col * cellW
-      const top = gridTop + row * cellH
-      const baseline = top + numSize * 0.78
-
-      surface.text(String(m).padStart(2, '0'), x, baseline, {
-        size: numSize,
-        family: p.fontDisplay,
-        baseline: 'alphabetic',
-        color: INK,
-      })
-
-      surface.text(MONTH_NAMES_EN[m - 1], x, baseline + nameSize * 2, {
-        size: nameSize,
-        family: p.fontText,
-        baseline: 'alphabetic',
-        color: MUTED,
-      })
-    }
-
-    // 角线画在页面四角（页边距的一半处），避免压到左上角的干支
-    const P = ctx.sheet.pages[0].box
-    const margin = Math.max(0, (P.width - C.width) / 2)
-    drawCorners(
-      surface,
-      {
-        x: P.x + margin / 2,
-        y: P.y + margin / 2,
-        width: P.width - margin,
-        height: P.height - margin,
-      },
-      p,
-    )
+    const rows = Math.max(3, Math.round(available / (C.height * 0.05)))
+    const area: Box = { x: C.x, y: startY, width: C.width, height: available }
+    drawTable(surface, area, 1, rows, { color: p.lineColor, width: p.lineWidth }, false, true)
   },
 } satisfies TemplateDefinition<CoverParams>
-
-/** 四角短角线，纸感的一点暗示，不画完整边框 */
-function drawCorners(surface: Surface, C: Box, p: CoverParams): void {
-  const len = Math.min(C.width, C.height) * 0.05
-  const style = { color: p.lineColor, width: p.lineWidth }
-
-  const corners: Array<[number, number, number, number]> = [
-    [C.x, C.y, 1, 1],
-    [C.x + C.width, C.y, -1, 1],
-    [C.x, C.y + C.height, 1, -1],
-    [C.x + C.width, C.y + C.height, -1, -1],
-  ]
-
-  for (const [x, y, dx, dy] of corners) {
-    surface.line(x, y, x + len * dx, y, style)
-    surface.line(x, y, x, y + len * dy, style)
-  }
-}

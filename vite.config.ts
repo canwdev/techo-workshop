@@ -7,6 +7,8 @@ import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 
 // https://vite.dev/config/
 export default defineConfig({
+  // GitHub Pages 部署在 /<repo>/ 子路径下，构建时由 VITE_BASE 注入；本地默认根路径
+  base: process.env.VITE_BASE ?? '/',
   plugins: [
     vue(),
     AutoImport({

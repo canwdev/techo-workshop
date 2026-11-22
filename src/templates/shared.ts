@@ -6,15 +6,17 @@ export interface LineStyle {
   width: number
 }
 
-/** 画完整表格：外框 + 内部横竖线 */
+/** 画表格：横线满宽，竖线可按需省掉最左/最右两条 */
 export function drawTable(
   surface: Surface,
   b: Box,
   cols: number,
   rows: number,
   style: LineStyle,
+  sides = true,
 ): void {
   for (let i = 0; i <= cols; i++) {
+    if (!sides && (i === 0 || i === cols)) continue
     const x = b.x + (b.width / cols) * i
     surface.vline(x, b.y, b.y + b.height, style)
   }

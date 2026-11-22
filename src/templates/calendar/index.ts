@@ -150,10 +150,10 @@ export default {
     const cellCW = (L.width - labelW) / LEFT_COLS
     let headSize = clamp(Math.min(cellCW * 0.22, L.height * 0.017), 1.4, 3.2) * scale
 
-    // 英文用数字字体、中文用文字字体，中间留一个比空格更明显的固定间隙
+    // 英文与中文统一用文字字体，中间留一个比空格更明显的固定间隙
     const headGap = () => headSize * 0.55
     const pairW = (en: string, cn: string) =>
-      surface.measure(en, { size: headSize, family: p.fontDisplay }) +
+      surface.measure(en, { size: headSize, family: p.fontText }) +
       headGap() +
       surface.measure(cn, { size: headSize, family: p.fontText })
 
@@ -176,7 +176,7 @@ export default {
 
         const enW = surface.text(en, startX, y, {
           size: headSize,
-          family: p.fontDisplay,
+          family: p.fontText,
           baseline: 'middle',
           color,
         })

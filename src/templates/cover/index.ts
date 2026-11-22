@@ -1,6 +1,5 @@
 import { yearGanZhi } from '@/core/calendar'
-import { clamp, type Box } from '@/core/units'
-import { drawTable } from '../shared'
+import { clamp } from '@/core/units'
 import type { TemplateDefinition } from '../types'
 
 type CoverParams = {
@@ -139,7 +138,12 @@ export default {
 
     const gap = clamp(Number(p.lineGap) || 9, 3, 40)
     const rows = Math.max(3, Math.round(available / gap))
-    const area: Box = { x: C.x, y: startY, width: C.width, height: available }
-    drawTable(surface, area, 1, rows, { color: p.lineColor, width: p.lineWidth }, false, true)
+    const step = available / rows
+    const style = { color: p.lineColor, width: p.lineWidth }
+
+    // 手动画线：包含顶线，但不画最下面那条，避免把书写区「关死」
+    for (let i = 0; i < rows; i++) {
+      surface.hline(startY + i * step, C.x, C.x + C.width, style)
+    }
   },
 } satisfies TemplateDefinition<CoverParams>

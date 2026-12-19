@@ -11,7 +11,7 @@ export interface DrawSheetOptions {
   /** 每毫米多少像素 */
   scale: number
   pageNumber: number
-  /** 预览辅助线：中缝 */
+  /** 预览辅助线：各页可绘制区边界 + 跨页中缝（仅预览，导出不传） */
   guides?: boolean
   background?: string
 }
@@ -49,13 +49,21 @@ export function drawSheet(canvas: HTMLCanvasElement, opts: DrawSheetOptions): vo
     guides: !!opts.guides,
   })
 
-  if (opts.guides && sheet.spread && sheet.pages.length > 1) {
-    const foldX = sheet.pages[1].box.x
-    surface.vline(foldX, 0, sheet.size.height, {
-      color: '#d8d3cb',
-      width: 0.15,
-      dash: [1.5, 1.5],
-    })
+  if (opts.guides) {
+    // 预览专属的玫红虚线：和印刷内容明显区分
+    const guide = { color: 'rgba(180, 68, 58, 0.55)', width: 0.18, dash: [1.6, 1.2] }
+
+    // 每页可绘制区（扣掉页边距、装订线、安全区之后）
+    for (const page of sheet.pages) {
+      const c = page.content
+      surface.rect(c.x, c.y, c.width, c.height, guide)
+    }
+
+    // 跨页折线 / 中缝
+    if (sheet.spread && sheet.pages.length > 1) {
+      const foldX = sheet.pages[1].box.x
+      surface.vline(foldX, 0, sheet.size.height, guide)
+    }
   }
 }
 

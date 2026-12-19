@@ -89,7 +89,7 @@ function labelOf(meta: { year: number; month: number; day: number }, index: numb
       </div>
 
       <div class="tool-right">
-        <label class="guide-toggle">
+        <label class="guide-toggle" title="预览辅助线：内容区边界与跨页中缝，不会出现在导出文件里">
           <el-switch v-model="settings.showGuides" size="small" />
           <span>辅助线</span>
         </label>

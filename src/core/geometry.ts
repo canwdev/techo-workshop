@@ -32,7 +32,7 @@ export interface PageGeometry {
   leaf: LeafSide
   /** 整页矩形（sheet 坐标） */
   box: Box
-  /** 去掉页边距、装订线、安全区之后的可绘制区 */
+  /** 去掉页边距（装订侧取页边距与装订线的较大值）、安全区之后的可绘制区 */
   content: Box
   gutterSide: BindingSide | 'none'
 }
@@ -71,8 +71,9 @@ export function buildSheet(size: Size, config: SheetConfig): SheetGeometry {
     }
 
     const g = config.gutter > 0 && gutterSide !== 'none' ? config.gutter : 0
-    const left = config.margins.left + (gutterSide === 'left' ? g : 0)
-    const rightInset = config.margins.right + (gutterSide === 'right' ? g : 0)
+    // 装订线不叠加在页边距之上：装订侧取两者较大值
+    const left = Math.max(config.margins.left, gutterSide === 'left' ? g : 0)
+    const rightInset = Math.max(config.margins.right, gutterSide === 'right' ? g : 0)
 
     const content = box(
       pageBox.x + left,

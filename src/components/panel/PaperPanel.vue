@@ -29,7 +29,7 @@ const showBinding = computed(() => settings.value.gutter > 0)
 
 const noteText = computed(() => {
   const g = fmtNum(settings.value.gutter)
-  if (settings.value.gutter <= 0) return '装订线为 0，不额外收缩内容区。'
+  if (!(settings.value.gutter > 0)) return '装订线为 0，不额外收缩内容区。'
   if (template.value.spread) {
     const side = settings.value.spreadBinding
     if (side === 'left') return `装订线在整张纸的左沿（${g} mm），中缝不留白。`
@@ -46,6 +46,25 @@ const sizeHint = computed(() => {
 })
 
 const spreadWidth = computed(() => fmtNum(paperSize.value.width * 2))
+
+/** el-input-number 清空时会抛出 null，这里忽略非法值，避免把设置写成 null */
+function numberSetting(key: 'customWidth' | 'customHeight' | 'margin' | 'gutter', fallback: number) {
+  return computed({
+    get: () => {
+      const v = settings.value[key]
+      return Number.isFinite(v) ? v : fallback
+    },
+    set: (v: number | null | undefined) => {
+      if (typeof v !== 'number' || !Number.isFinite(v)) return
+      settings.value[key] = v
+    },
+  })
+}
+
+const customWidth = numberSetting('customWidth', 120)
+const customHeight = numberSetting('customHeight', 200)
+const margin = numberSetting('margin', 8)
+const gutter = numberSetting('gutter', 6)
 </script>
 
 <template>
@@ -69,7 +88,7 @@ const spreadWidth = computed(() => fmtNum(paperSize.value.width * 2))
 
     <div v-if="settings.paperId === CUSTOM_PAPER_ID" class="custom">
       <el-input-number
-        v-model="settings.customWidth"
+        v-model="customWidth"
         :min="40"
         :max="500"
         :controls="false"
@@ -78,7 +97,7 @@ const spreadWidth = computed(() => fmtNum(paperSize.value.width * 2))
       />
       <span class="times">×</span>
       <el-input-number
-        v-model="settings.customHeight"
+        v-model="customHeight"
         :min="40"
         :max="500"
         :controls="false"
@@ -102,7 +121,7 @@ const spreadWidth = computed(() => fmtNum(paperSize.value.width * 2))
       <span class="row-label">页边距</span>
       <div class="row-control">
         <el-input-number
-          v-model="settings.margin"
+          v-model="margin"
           :min="0"
           :max="40"
           :step="1"
@@ -118,7 +137,7 @@ const spreadWidth = computed(() => fmtNum(paperSize.value.width * 2))
       <span class="row-label">装订线</span>
       <div class="row-control">
         <el-input-number
-          v-model="settings.gutter"
+          v-model="gutter"
           :min="0"
           :max="30"
           :step="1"

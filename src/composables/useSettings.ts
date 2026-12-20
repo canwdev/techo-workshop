@@ -81,6 +81,18 @@ if (state.value.version !== SETTINGS_VERSION) {
   state.value = { ...createDefaults(), ...state.value, version: SETTINGS_VERSION }
 }
 
+// 存档或输入框清空可能留下 null / NaN，回退到默认值避免格式化与几何计算崩溃
+{
+  const d = createDefaults()
+  if (!Number.isFinite(state.value.customWidth)) state.value.customWidth = d.customWidth
+  if (!Number.isFinite(state.value.customHeight)) state.value.customHeight = d.customHeight
+  if (!Number.isFinite(state.value.margin)) state.value.margin = d.margin
+  if (!Number.isFinite(state.value.gutter)) state.value.gutter = d.gutter
+  if (!Number.isFinite(state.value.safeInset)) state.value.safeInset = d.safeInset
+  if (!Number.isFinite(state.value.dpi)) state.value.dpi = d.dpi
+  if (!Number.isFinite(state.value.count)) state.value.count = d.count
+}
+
 export function useSettings() {
   return state
 }

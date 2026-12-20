@@ -18,6 +18,17 @@ const dpiOptions = [
   { label: '600', value: 600 },
 ]
 
+const count = computed({
+  get: () => {
+    const v = settings.value.count
+    return Number.isFinite(v) ? v : 1
+  },
+  set: (v: number | null | undefined) => {
+    if (typeof v !== 'number' || !Number.isFinite(v)) return
+    settings.value.count = v
+  },
+})
+
 const anchor = computed(() => parseDate(settings.value.startDate))
 const year = computed(() => anchor.value.getFullYear())
 const holidayMissing = computed(
@@ -123,7 +134,7 @@ const weekRange = computed(() => {
           <span class="row-label">张数</span>
           <div class="row-control">
             <el-input-number
-              v-model="settings.count"
+              v-model="count"
               :min="1"
               :max="60"
               :controls="false"
@@ -142,7 +153,7 @@ const weekRange = computed(() => {
           <span class="row-label">张数</span>
           <div class="row-control">
             <el-input-number
-              v-model="settings.count"
+              v-model="count"
               :min="1"
               :max="80"
               :controls="false"
